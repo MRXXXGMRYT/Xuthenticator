@@ -1,0 +1,1137 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Xuthenticator.App.Services;
+using Xuthenticator.App.ViewModels;
+using Xuthenticator.App.Views;
+using Xuthenticator.Core.ImportExport;
+using Xuthenticator.Core.Models;
+using Xuthenticator.Core.Otp;
+using Xuthenticator.Core.Security;
+using Xuthenticator.Core.Services;
+
+namespace Xuthenticator.App;
+
+public enum ToastKind
+{
+    Info,
+    Success,
+    Error,
+}
+
+public enum ViewKind
+{
+    Onboarding,
+    Lock,
+    Shell,
+}
+
+public enum PendingAction
+{
+    None,
+    OpenAuthAdd,
+    OpenPasswordAdd,
+    ShowAuth,
+    ShowPasswords,
+}
+
+/// <summary>
+/// Application brain: owns the vault session, settings, theme, tray, auto-lock, dialogs and atomic edits.
+/// All members are expected to be used from the UI thread.
+/// </summary>
+public sealed class AppController : IDisposable
+{
+    private readonly SettingsService _settingsService;
+    private readonly bool _startMinimized;
+    private readonly DispatcherTimer _tickTimer;
+    private PendingAction _pending = PendingAction.None;
+    private DateTime _lastActivityUtc;
+    private CursorPoint _lastCursor;
+    private bool _inputHooked;
+    private bool _systemEventsHooked;
+    private bool _disposed;
+
+    public AppController(AppPaths paths, bool startMinimized)
+    {
+        Paths = paths;
+        _startMinimized = startMinimized;
+        _settingsService = new SettingsService(paths.SettingsPath);
+        Settings = _settingsService.Load();
+        Vault = new VaultService(paths.DataDirectory);
+        Theme = new ThemeService();
+        Startup = new StartupService();
+        Clipboard = new ClipboardService { ClearAfterSeconds = Settings.ClearClipboardSeconds };
+        Fetcher = new QrImageFetcher();
+        Shell = new ShellViewModel(this);
+
+        _tickTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(1),
+        };
+        _tickTimer.Tick += (_, _) => OnTick();
+    }
+
+    public AppPaths Paths { get; }
+
+    public VaultService Vault { get; }
+
+    public AppSettings Settings { get; private set; }
+
+    public ThemeService Theme { get; }
+
+    public StartupService Startup { get; }
+
+    public ClipboardService Clipboard { get; }
+
+    public QrImageFetcher Fetcher { get; }
+
+    public ShellViewModel Shell { get; }
+
+    public MainWindow? MainWindow { get; private set; }
+
+    public TrayService? Tray { get; private set; }
+
+    public ViewKind View { get; private set; } = ViewKind.Onboarding;
+
+    public bool IsQuitting { get; private set; }
+
+    /// <summary>Human-readable reason for the most recent failed dialog action.</summary>
+    public string LastError { get; private set; } = string.Empty;
+
+    /// <summary>True when the most recent unlock attempt failed because the master password was incorrect.</summary>
+    public bool LastUnlockWasWrongPassword { get; private set; }
+
+    public bool IsUnlocked => Vault.IsUnlocked;
+
+    /// <summary>Raised whenever <see cref="View"/> changes (onboarding, lock or unlocked shell).</summary>
+    public event Action? StateChanged;
+
+    // ------------------------------- Startup / shutdown -------------------------------
+    public void Initialize()
+    {
+        Theme.Initialize(Settings.Theme);
+        Theme.ThemeChanged += OnThemeChanged;
+        Clipboard.SecretCleared += OnClipboardSecretCleared;
+
+        _lastCursor = GetCursorPoint();
+        _lastActivityUtc = DateTime.UtcNow;
+        _tickTimer.Start();
+
+        MainWindow = new MainWindow(this);
+        Tray = new TrayService(this);
+        Tray.UpdateState();
+
+        InputManager.Current.PreProcessInput += OnPreProcessInput;
+        _inputHooked = true;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        _systemEventsHooked = true;
+
+        if (!Vault.VaultExists)
+        {
+            // A fresh install always shows the onboarding, even when launched with --minimized.
+            SetView(ViewKind.Onboarding);
+            MainWindow.Show();
+            MainWindow.Activate();
+        }
+        else if (_startMinimized)
+        {
+            // Start quietly in the tray on the lock screen.
+            SetView(ViewKind.Lock);
+        }
+        else
+        {
+            SetView(ViewKind.Lock);
+            MainWindow.Show();
+            MainWindow.Activate();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _tickTimer.Stop();
+        if (_inputHooked)
+        {
+            InputManager.Current.PreProcessInput -= OnPreProcessInput;
+            _inputHooked = false;
+        }
+
+        if (_systemEventsHooked)
+        {
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            _systemEventsHooked = false;
+        }
+
+        Theme.ThemeChanged -= OnThemeChanged;
+        Clipboard.SecretCleared -= OnClipboardSecretCleared;
+        Tray?.Dispose();
+        Tray = null;
+        Theme.Dispose();
+        Clipboard.ClearIfOwned(raiseEvent: false);
+        Shell.Stop();
+        Vault.Lock();
+        Vault.Dispose();
+    }
+
+    private void OnThemeChanged()
+    {
+        if (Vault.IsUnlocked)
+        {
+            Shell.RefreshThemeVisuals();
+        }
+    }
+
+    private void OnClipboardSecretCleared()
+    {
+        if (MainWindow is { IsVisible: true })
+        {
+            Toast("Clipboard cleared", ToastKind.Info);
+        }
+    }
+
+    private void SetView(ViewKind view)
+    {
+        View = view;
+        StateChanged?.Invoke();
+        Tray?.UpdateState();
+    }
+
+    // ------------------------------- Window / tray -------------------------------
+    public void ShowMain()
+    {
+        if (MainWindow is null)
+        {
+            return;
+        }
+
+        if (!MainWindow.IsVisible)
+        {
+            MainWindow.Show();
+        }
+
+        if (MainWindow.WindowState == WindowState.Minimized)
+        {
+            MainWindow.WindowState = WindowState.Normal;
+        }
+
+        MainWindow.Activate();
+        MainWindow.FocusActiveView();
+    }
+
+    public void HideMain() => MainWindow?.Hide();
+
+    /// <summary>Called when the user closes the main window (title bar button, Alt+F4, taskbar).</summary>
+    public void HandleWindowClose()
+    {
+        if (IsQuitting)
+        {
+            return;
+        }
+
+        if (Settings.MinimizeToTray)
+        {
+            MinimizeToTray();
+        }
+        else
+        {
+            Quit();
+        }
+    }
+
+    public void MinimizeToTray()
+    {
+        if (MainWindow is null || IsQuitting)
+        {
+            return;
+        }
+
+        MainWindow.Hide();
+        if (!Settings.TrayHintShown)
+        {
+            Settings.TrayHintShown = true;
+            SaveSettings();
+            Tray?.ShowBalloon("Still running in the tray. Click the tray icon to reopen Xuthenticator, add accounts, get codes or quit.", ToastKind.Info);
+        }
+    }
+
+    public void Quit()
+    {
+        if (IsQuitting)
+        {
+            return;
+        }
+
+        IsQuitting = true;
+        App.Diag("Quit called\n" + Environment.StackTrace);
+        CloseSecondaryWindows();
+        _tickTimer.Stop();
+        Shell.Stop();
+        Clipboard.ClearIfOwned(raiseEvent: false);
+        Vault.Lock();
+        Shell.ClearSensitiveState();
+        Tray?.Dispose();
+        Tray = null;
+        MainWindow?.Close();
+        Application.Current?.Shutdown();
+    }
+
+    private void CloseSecondaryWindows()
+    {
+        var app = Application.Current;
+        if (app is null)
+        {
+            return;
+        }
+
+        foreach (var window in app.Windows.OfType<Window>().Where(w => !ReferenceEquals(w, MainWindow) && w.IsVisible).ToList())
+        {
+            try
+            {
+                window.Close();
+            }
+            catch (InvalidOperationException)
+            {
+                // A dialog that is already closing.
+            }
+        }
+    }
+
+    /// <summary>Returns the best owner for a modal dialog: the active dialog, else the visible main window, else none.</summary>
+    public Window? GetDialogOwner(Window? exclude = null)
+    {
+        var app = Application.Current;
+        if (app is not null)
+        {
+            foreach (var window in app.Windows.OfType<Window>())
+            {
+                if (!ReferenceEquals(window, exclude) && !ReferenceEquals(window, MainWindow) && window.IsVisible && window.IsActive)
+                {
+                    return window;
+                }
+            }
+        }
+
+        return MainWindow is { IsVisible: true } ? MainWindow : null;
+    }
+
+    public bool? ShowDialog(Window dialog)
+    {
+        var owner = GetDialogOwner(dialog);
+        if (owner is not null)
+        {
+            dialog.Owner = owner;
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+        else
+        {
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        return dialog.ShowDialog();
+    }
+
+    // Tray menu actions. While locked, the action is remembered and executed right after unlocking.
+    public void TrayAddAuthenticator()
+    {
+        if (Vault.IsUnlocked)
+        {
+            HideMain();
+            OpenAuthEditor(null);
+        }
+        else
+        {
+            _pending = PendingAction.OpenAuthAdd;
+            ShowMain();
+        }
+    }
+
+    public void TrayAddPassword()
+    {
+        if (Vault.IsUnlocked)
+        {
+            HideMain();
+            OpenPasswordEditor(null);
+        }
+        else
+        {
+            _pending = PendingAction.OpenPasswordAdd;
+            ShowMain();
+        }
+    }
+
+    public void TrayGetCode()
+    {
+        if (Vault.IsUnlocked)
+        {
+            ShowMain();
+            Shell.Navigate(ShellViewModel.PageAuth);
+        }
+        else
+        {
+            _pending = PendingAction.ShowAuth;
+            ShowMain();
+        }
+    }
+
+    public void TrayViewPasswords()
+    {
+        if (Vault.IsUnlocked)
+        {
+            ShowMain();
+            Shell.Navigate(ShellViewModel.PagePasswords);
+        }
+        else
+        {
+            _pending = PendingAction.ShowPasswords;
+            ShowMain();
+        }
+    }
+
+    private void ExecutePendingAction()
+    {
+        var pending = _pending;
+        _pending = PendingAction.None;
+        switch (pending)
+        {
+            case PendingAction.OpenAuthAdd:
+                HideMain();
+                OpenAuthEditor(null);
+                break;
+            case PendingAction.OpenPasswordAdd:
+                HideMain();
+                OpenPasswordEditor(null);
+                break;
+            case PendingAction.ShowAuth:
+                ShowMain();
+                Shell.Navigate(ShellViewModel.PageAuth);
+                break;
+            case PendingAction.ShowPasswords:
+                ShowMain();
+                Shell.Navigate(ShellViewModel.PagePasswords);
+                break;
+        }
+    }
+
+    // ------------------------------- Vault session -------------------------------
+    public async Task<bool> CreateVaultAsync(string password)
+    {
+        LastError = string.Empty;
+        try
+        {
+            await Vault.CreateAsync(password);
+        }
+        catch (ArgumentException ex)
+        {
+            LastError = ex.Message;
+            return false;
+        }
+        catch (InvalidOperationException ex)
+        {
+            LastError = ex.Message;
+            return false;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            LastError = "The vault could not be created: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Shell.Navigate(ShellViewModel.PageAuth);
+        SetView(ViewKind.Shell);
+        return true;
+    }
+
+    public async Task<bool> UnlockAsync(string password)
+    {
+        LastError = string.Empty;
+        LastUnlockWasWrongPassword = false;
+        if (string.IsNullOrEmpty(password))
+        {
+            LastError = "Enter your master password.";
+            return false;
+        }
+
+        try
+        {
+            await Vault.UnlockAsync(password);
+        }
+        catch (VaultAuthenticationException)
+        {
+            LastError = "Incorrect master password. Check Caps Lock and try again.";
+            LastUnlockWasWrongPassword = true;
+            return false;
+        }
+        catch (VaultFormatException ex)
+        {
+            LastError = "The vault could not be opened: " + ex.Message;
+            return false;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            LastError = "The vault could not be opened: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Shell.Navigate(ShellViewModel.PageAuth);
+        SetView(ViewKind.Shell);
+        ExecutePendingAction();
+        return true;
+    }
+
+    public void LockVault(bool revealWindow = true)
+    {
+        if (MainWindow is null || IsQuitting)
+        {
+            return;
+        }
+
+        CloseSecondaryWindows();
+        if (Vault.IsUnlocked)
+        {
+            Clipboard.ClearIfOwned(raiseEvent: false);
+            Vault.Lock();
+        }
+
+        _pending = PendingAction.None;
+        Shell.Stop();
+        Shell.ClearSensitiveState();
+        SetView(Vault.VaultExists ? ViewKind.Lock : ViewKind.Onboarding);
+
+        if (revealWindow)
+        {
+            if (!MainWindow.IsVisible)
+            {
+                ShowMain();
+            }
+            else if (MainWindow.WindowState == WindowState.Minimized)
+            {
+                MainWindow.WindowState = WindowState.Normal;
+                MainWindow.Activate();
+            }
+        }
+    }
+
+    public async Task<string?> ChangeMasterPasswordAsync(string currentPassword, string newPassword)
+    {
+        try
+        {
+            await Vault.VerifyPasswordAsync(currentPassword);
+        }
+        catch (VaultAuthenticationException)
+        {
+            return "Current password is incorrect.";
+        }
+        catch (VaultFormatException ex)
+        {
+            return "The vault could not be read: " + ex.Message;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            return "The vault could not be read: " + ex.Message;
+        }
+
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return "The vault is locked.";
+        }
+
+        try
+        {
+            await Vault.ChangePasswordAsync(newPassword, data);
+        }
+        catch (ArgumentException ex)
+        {
+            return ex.Message;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            return "The new password could not be saved: " + ex.Message;
+        }
+
+        ResetActivity();
+        Toast("Master password changed", ToastKind.Success);
+        return null;
+    }
+
+    // ------------------------------- Auto-lock -------------------------------
+    private void ResetActivity()
+    {
+        _lastActivityUtc = DateTime.UtcNow;
+        _lastCursor = GetCursorPoint();
+    }
+
+    private void OnPreProcessInput(object sender, PreProcessInputEventArgs e)
+    {
+        if (!Vault.IsUnlocked)
+        {
+            return;
+        }
+
+        if (e.StagingItem.Input is KeyboardEventArgs or MouseButtonEventArgs or MouseWheelEventArgs)
+        {
+            _lastActivityUtc = DateTime.UtcNow;
+        }
+    }
+
+    private void OnTick()
+    {
+        if (!Vault.IsUnlocked || IsQuitting)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var cursor = GetCursorPoint();
+        if (cursor != _lastCursor)
+        {
+            _lastCursor = cursor;
+            _lastActivityUtc = now;
+        }
+
+        var minutes = Settings.AutoLockMinutes;
+        if (minutes > 0 && now - _lastActivityUtc >= TimeSpan.FromMinutes(minutes))
+        {
+            LockVault(revealWindow: true);
+        }
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock
+            or SessionSwitchReason.SessionLogoff
+            or SessionSwitchReason.ConsoleDisconnect
+            or SessionSwitchReason.RemoteDisconnect)
+        {
+            if (Vault.IsUnlocked)
+            {
+                LockVault(revealWindow: true);
+            }
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend && Vault.IsUnlocked)
+        {
+            LockVault(revealWindow: true);
+        }
+    }
+
+    // ------------------------------- Mutations -------------------------------
+    public async Task<bool> SaveAuthAsync(AuthEntry candidate, bool isNew)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            LastError = "The vault is locked.";
+            return false;
+        }
+
+        AuthEntryValidator.Normalize(candidate);
+        if (!AuthEntryValidator.TryValidate(candidate, out var validationError))
+        {
+            LastError = validationError;
+            return false;
+        }
+
+        var snapshot = data.Authenticators.Select(a => a.Clone()).ToList();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            if (isNew)
+            {
+                candidate.Id = Guid.NewGuid();
+                candidate.CreatedUtc = now;
+                candidate.UpdatedUtc = now;
+                data.Authenticators.Add(candidate);
+            }
+            else
+            {
+                var index = data.Authenticators.FindIndex(a => a.Id == candidate.Id);
+                if (index < 0)
+                {
+                    LastError = "This account no longer exists.";
+                    return false;
+                }
+
+                candidate.CreatedUtc = data.Authenticators[index].CreatedUtc;
+                candidate.UpdatedUtc = now;
+                data.Authenticators[index] = candidate;
+            }
+
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.Authenticators.Clear();
+            data.Authenticators.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast(isNew ? "Authenticator added" : "Authenticator updated", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<bool> DeleteAuthAsync(Guid id)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var snapshot = data.Authenticators.Select(a => a.Clone()).ToList();
+        var removed = data.Authenticators.RemoveAll(a => a.Id == id) > 0;
+        if (!removed)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.Authenticators.Clear();
+            data.Authenticators.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast("Authenticator deleted", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<bool> NextHotpAsync(AuthItemViewModel item)
+    {
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var entry = data.Authenticators.FirstOrDefault(a => a.Id == item.Id);
+        if (entry is null || entry.Kind != OtpKind.Hotp)
+        {
+            return false;
+        }
+
+        var previousCounter = entry.Counter;
+        var previousUpdated = entry.UpdatedUtc;
+        entry.Counter = previousCounter + 1;
+        entry.UpdatedUtc = DateTimeOffset.UtcNow;
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            entry.Counter = previousCounter;
+            entry.UpdatedUtc = previousUpdated;
+            Toast("Could not save the new counter: " + ex.Message, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        item.RefreshHotp();
+        return true;
+    }
+
+    public async Task<bool> SavePasswordAsync(PasswordEntry candidate, bool isNew)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            LastError = "The vault is locked.";
+            return false;
+        }
+
+        candidate.Name = (candidate.Name ?? string.Empty).Trim();
+        candidate.Account = (candidate.Account ?? string.Empty).Trim();
+        candidate.Password ??= string.Empty;
+
+        if (candidate.Name.Length > 128)
+        {
+            LastError = "Name must be 128 characters or fewer.";
+            return false;
+        }
+
+        if (candidate.Account.Length == 0)
+        {
+            LastError = "Account is required.";
+            return false;
+        }
+
+        if (candidate.Account.Length > 256)
+        {
+            LastError = "Account must be 256 characters or fewer.";
+            return false;
+        }
+
+        if (candidate.Password.Length == 0)
+        {
+            LastError = "Password is required.";
+            return false;
+        }
+
+        if (candidate.Password.Length > 1024)
+        {
+            LastError = "Password must be 1024 characters or fewer.";
+            return false;
+        }
+
+        var snapshot = data.Passwords.Select(p => p.Clone()).ToList();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            if (isNew)
+            {
+                candidate.Id = Guid.NewGuid();
+                candidate.CreatedUtc = now;
+                candidate.UpdatedUtc = now;
+                data.Passwords.Add(candidate);
+            }
+            else
+            {
+                var index = data.Passwords.FindIndex(p => p.Id == candidate.Id);
+                if (index < 0)
+                {
+                    LastError = "This password no longer exists.";
+                    return false;
+                }
+
+                candidate.CreatedUtc = data.Passwords[index].CreatedUtc;
+                candidate.UpdatedUtc = now;
+                data.Passwords[index] = candidate;
+            }
+
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.Passwords.Clear();
+            data.Passwords.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast(isNew ? "Password saved" : "Password updated", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<bool> DeletePasswordAsync(Guid id)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var snapshot = data.Passwords.Select(p => p.Clone()).ToList();
+        var removed = data.Passwords.RemoveAll(p => p.Id == id) > 0;
+        if (!removed)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.Passwords.Clear();
+            data.Passwords.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast("Password deleted", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<(int Imported, string Error)> ImportAsync(IReadOnlyList<AuthEntry> accounts, IReadOnlyList<PasswordEntry> passwords)
+    {
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return (0, "The vault is locked.");
+        }
+
+        var accountsSnapshot = data.Authenticators.Select(a => a.Clone()).ToList();
+        var passwordsSnapshot = data.Passwords.Select(p => p.Clone()).ToList();
+        var added = 0;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var source in accounts)
+            {
+                var entry = source.Clone(newId: true);
+                AuthEntryValidator.Normalize(entry);
+                if (!AuthEntryValidator.TryValidate(entry, out var error))
+                {
+                    throw new ArgumentException(error);
+                }
+
+                entry.CreatedUtc = now;
+                entry.UpdatedUtc = now;
+                data.Authenticators.Add(entry);
+                added++;
+            }
+
+            foreach (var source in passwords)
+            {
+                var entry = source.Clone(newId: true);
+                entry.Name = (entry.Name ?? string.Empty).Trim();
+                entry.Account = (entry.Account ?? string.Empty).Trim();
+                if (entry.Account.Length == 0 || string.IsNullOrEmpty(entry.Password))
+                {
+                    continue;
+                }
+
+                entry.CreatedUtc = now;
+                entry.UpdatedUtc = now;
+                data.Passwords.Add(entry);
+                added++;
+            }
+
+            if (added == 0)
+            {
+                return (0, "Select at least one item to import.");
+            }
+
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (ex is ArgumentException || IsStorageError(ex))
+        {
+            data.Authenticators.Clear();
+            data.Authenticators.AddRange(accountsSnapshot);
+            data.Passwords.Clear();
+            data.Passwords.AddRange(passwordsSnapshot);
+            return (0, "The import could not be saved: " + ex.Message);
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast(added == 1 ? "Imported 1 item" : $"Imported {added} items", ToastKind.Success);
+        return (added, string.Empty);
+    }
+
+    public void SaveSettings() => _settingsService.Save(Settings);
+
+    // ------------------------------- Clipboard / toasts -------------------------------
+    public void CopySecret(string? text, string successMessage = "Copied to clipboard")
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        if (!Clipboard.Copy(text, sensitive: true))
+        {
+            Toast("The clipboard is busy. Try again.", ToastKind.Error);
+            return;
+        }
+
+        var seconds = Clipboard.ClearAfterSeconds;
+        Toast(seconds > 0 ? $"{successMessage} · clears in {seconds}s" : successMessage, ToastKind.Success);
+    }
+
+    public void Toast(string message, ToastKind kind = ToastKind.Info)
+    {
+        if (string.IsNullOrEmpty(message))
+        {
+            return;
+        }
+
+        if (MainWindow is { IsVisible: true })
+        {
+            MainWindow.ShowToast(message, kind);
+        }
+        else
+        {
+            Tray?.ShowBalloon(message, kind);
+        }
+    }
+
+    // ------------------------------- Dialogs -------------------------------
+    public void OpenAuthEditor(AuthEntry? existing) => ShowDialog(new AuthEditorWindow(this, existing));
+
+    public void OpenPasswordEditor(PasswordEntry? existing) => ShowDialog(new PasswordEditorWindow(this, existing));
+
+    public void OpenQrWindow(AuthEntry entry) => ShowDialog(new QrWindow(this, entry));
+
+    public void OpenImportWindow(bool backupMode = false) => ShowDialog(new ImportWindow(this, backupMode));
+
+    public void OpenChangePassword() => ShowDialog(new ChangePasswordWindow(this));
+
+    public async Task ConfirmDeleteAuthAsync(AuthEntry entry)
+    {
+        var confirmed = DeleteConfirmWindow.Ask(GetDialogOwner(), "Delete authenticator");
+        if (confirmed)
+        {
+            await DeleteAuthAsync(entry.Id);
+        }
+    }
+
+    public async Task ConfirmDeletePasswordAsync(PasswordEntry entry)
+    {
+        var confirmed = DeleteConfirmWindow.Ask(GetDialogOwner(), "Delete password");
+        if (confirmed)
+        {
+            await DeletePasswordAsync(entry.Id);
+        }
+    }
+
+    /// <summary>Asks for a backup password and writes an encrypted .xbackup file. Returns the saved path or null.</summary>
+    public string? ExportEncryptedBackup()
+    {
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return null;
+        }
+
+        var save = new SaveFileDialog
+        {
+            Title = "Save encrypted backup",
+            Filter = "Xuthenticator encrypted backup (*.xbackup)|*.xbackup",
+            FileName = $"Xuthenticator-Backup-{DateTime.Now:yyyyMMdd}.xbackup",
+            DefaultExt = ".xbackup",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (save.ShowDialog(GetDialogOwner()) != true)
+        {
+            return null;
+        }
+
+        var path = save.FileName;
+        var prompt = new PasswordPromptWindow(this, new PasswordPromptOptions
+        {
+            Title = "Encrypt backup",
+            Description = "Choose a password to encrypt this backup of all accounts and passwords. You will need it to restore the file, and it cannot be recovered.",
+            FieldLabel = "Backup password",
+            SubmitLabel = "Create backup",
+            RequireConfirm = true,
+            EnforcePolicy = true,
+            ShowStrength = true,
+            OnSubmit = async password =>
+            {
+                try
+                {
+                    await Task.Run(() => VaultService.ExportBackupAsync(path, password, data));
+                    return null;
+                }
+                catch (ArgumentException ex)
+                {
+                    return ex.Message;
+                }
+                catch (Exception ex) when (IsStorageError(ex))
+                {
+                    return "The backup could not be saved: " + ex.Message;
+                }
+            },
+        });
+
+        if (prompt.ShowDialog() != true)
+        {
+            return null;
+        }
+
+        Toast("Encrypted backup created", ToastKind.Success);
+        return path;
+    }
+
+    public void OpenFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Toast("Could not open the folder: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    public void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Toast("Could not open the link: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private static bool IsStorageError(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException or InvalidOperationException or CryptographicException or NotSupportedException;
+
+    // ------------------------------- Cursor tracking -------------------------------
+    private readonly struct CursorPoint(int x, int y) : IEquatable<CursorPoint>
+    {
+        private readonly int _x = x;
+        private readonly int _y = y;
+
+        public bool Equals(CursorPoint other) => _x == other._x && _y == other._y;
+
+        public override bool Equals(object? obj) => obj is CursorPoint other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(_x, _y);
+
+        public static bool operator ==(CursorPoint left, CursorPoint right) => left.Equals(right);
+
+        public static bool operator !=(CursorPoint left, CursorPoint right) => !left.Equals(right);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out NativePoint point);
+
+    private static CursorPoint GetCursorPoint() =>
+        GetCursorPos(out var point) ? new CursorPoint(point.X, point.Y) : default;
+}

@@ -1,0 +1,123 @@
+<Window x:Class="Xuthenticator.App.Views.QrWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+        Title="Xuthenticator"
+        Width="500" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        AutomationProperties.AutomationId="QrWindow">
+    <Border Margin="28" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="18" Effect="{StaticResource CardShadow}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable title bar -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,44,0" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BrandGradientBrush}" VerticalAlignment="Center">
+                            <controls:LucideIcon Kind="qr-code" Width="14" Height="14" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="Account QR code" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="9,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="QrWindowTitle" />
+                    </StackPanel>
+                    <Button Style="{StaticResource TitleBarCloseButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close" AutomationProperties.AutomationId="QrClose">
+                        <controls:LucideIcon Kind="x" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="1" Margin="22,2,22,22">
+                <!-- Account header -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Border x:Name="AccountTile" Style="{StaticResource EntryTile}" Width="38" Height="38" CornerRadius="11" VerticalAlignment="Center">
+                        <controls:LucideIcon Kind="shield-check" Width="20" Height="20" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="300">
+                        <TextBlock x:Name="AccountTitleText" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="QrAccountTitle" />
+                        <TextBlock x:Name="AccountSubtitleText" Style="{StaticResource Caption}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="QrAccountSubtitle" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- QR tile -->
+                <Border x:Name="QrTile" Background="#FFFFFF" CornerRadius="18" Padding="14" HorizontalAlignment="Center" Margin="0,16,0,0"
+                        BorderBrush="#E2E5EA" BorderThickness="1">
+                    <Image x:Name="QrImage" Width="232" Height="232" Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor" AutomationProperties.AutomationId="QrImage" AutomationProperties.Name="Account QR code" />
+                </Border>
+
+                <Border x:Name="QrErrorPanel" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <TextBlock x:Name="QrErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="MetaText" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,12,0,0" TextAlignment="Center"
+                           TextWrapping="Wrap" AutomationProperties.AutomationId="QrMetaText" />
+
+                <!-- Privacy warning -->
+                <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" LineHeight="17"
+                                   Text="This QR code and setup link contain the account's secret key. Keep them private, and close this window when you are done." />
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="StatusText" Margin="2,12,2,0" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Visibility="Hidden"
+                           AutomationProperties.AutomationId="QrStatusText" />
+
+                <!-- Actions -->
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="CopyLinkButton" Grid.Column="0" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Click="CopyLink_Click"
+                            AutomationProperties.AutomationId="QrCopyLinkButton" AutomationProperties.Name="Copy setup link">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:LucideIcon Kind="link" Width="15" Height="15" />
+                            <TextBlock Text="Copy setup link" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SavePngButton" Grid.Column="2" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Click="SavePng_Click"
+                            AutomationProperties.AutomationId="QrSavePngButton" AutomationProperties.Name="Save PNG">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:LucideIcon Kind="download" Width="15" Height="15" />
+                            <TextBlock Text="Save PNG…" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Button x:Name="DoneButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="Close_Click"
+                        AutomationProperties.AutomationId="QrDoneButton" AutomationProperties.Name="Done">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:LucideIcon Kind="check" Width="16" Height="16" StrokeThickness="2.6" />
+                        <TextBlock Text="Done" Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

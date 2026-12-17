@@ -1,0 +1,173 @@
+<Window x:Class="Xuthenticator.App.Views.AuthEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+        Title="Xuthenticator"
+        Width="590" SizeToContent="Height" MaxHeight="700"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        AutomationProperties.AutomationId="AuthEditorWindow">
+    <Border Margin="28" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="18" Effect="{StaticResource CardShadow}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable title bar -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,44,0" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BrandGradientBrush}" VerticalAlignment="Center">
+                            <controls:LucideIcon Kind="key-round" Width="14" Height="14" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="TitleText" Text="Add authenticator" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="9,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="AuthEditorTitle" />
+                    </StackPanel>
+                    <Button Style="{StaticResource TitleBarCloseButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close" AutomationProperties.AutomationId="AuthEditorClose">
+                        <controls:LucideIcon Kind="x" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="610">
+                <StackPanel Margin="22,2,22,22">
+                    <TextBlock x:Name="DescriptionText" Style="{StaticResource BodySecondary}" FontSize="13.5" LineHeight="20" Margin="2,0,2,0"
+                               Text="Enter the setup key from your service. Xuthenticator generates fresh codes on this PC and never uploads the key." />
+
+                    <StackPanel x:Name="FormPanel">
+                        <!-- Code type -->
+                        <TextBlock Text="CODE TYPE" Style="{StaticResource SectionLabel}" Margin="2,18,0,8" />
+                        <Border Style="{StaticResource SegmentedTrack}" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="KindTotp" GroupName="AuthKind" Style="{StaticResource SegmentRadio}" Padding="14,0" Content="Time-based (TOTP)"
+                                             IsChecked="True" Click="Kind_Click" AutomationProperties.AutomationId="AuthKindTotp" AutomationProperties.Name="Time-based (TOTP)" />
+                                <RadioButton x:Name="KindHotp" GroupName="AuthKind" Style="{StaticResource SegmentRadio}" Padding="14,0" Content="Counter-based (HOTP)"
+                                             Click="Kind_Click" AutomationProperties.AutomationId="AuthKindHotp" AutomationProperties.Name="Counter-based (HOTP)" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Name + Account -->
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="1.2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="NAME (OPTIONAL)" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <TextBox x:Name="NameBox" Tag="e.g. GitHub" MaxLength="128"
+                                         AutomationProperties.AutomationId="AuthNameBox" AutomationProperties.Name="Name" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="ACCOUNT (REQUIRED)" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <TextBox x:Name="AccountBox" Tag="e.g. you@example.com" MaxLength="256"
+                                         AutomationProperties.AutomationId="AuthAccountBox" AutomationProperties.Name="Account" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Secret -->
+                        <TextBlock Text="KEY (REQUIRED)" Style="{StaticResource SectionLabel}" Margin="2,16,0,8" />
+                        <controls:RevealTextBox x:Name="SecretBox" Placeholder="Base32 setup key, e.g. JBSWY3DPEHPK3PXP" MaxLength="512"
+                                                AutomationProperties.AutomationId="AuthSecretBox" AutomationProperties.Name="Key" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="2,6,2,0" TextWrapping="Wrap"
+                                   Text="Spaces and dashes are ignored. The key stays hidden unless you press the eye icon." />
+
+                        <!-- Algorithm + Digits -->
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="ALGORITHM" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <ComboBox x:Name="AlgorithmCombo" Width="190" HorizontalAlignment="Left" SelectedIndex="0"
+                                          AutomationProperties.AutomationId="AuthAlgorithmCombo" AutomationProperties.Name="Algorithm">
+                                    <ComboBoxItem Content="SHA-1" />
+                                    <ComboBoxItem Content="SHA-256" />
+                                    <ComboBoxItem Content="SHA-512" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="DIGITS" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <Border Style="{StaticResource SegmentedTrack}" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="Digits6" GroupName="AuthDigits" Style="{StaticResource SegmentRadio}" Padding="14,0" MinWidth="60" Content="6 digits"
+                                                     IsChecked="True" Click="Option_Click" AutomationProperties.AutomationId="AuthDigits6" AutomationProperties.Name="6 digits" />
+                                        <RadioButton x:Name="Digits8" GroupName="AuthDigits" Style="{StaticResource SegmentRadio}" Padding="14,0" MinWidth="60" Content="8 digits"
+                                                     Click="Option_Click" AutomationProperties.AutomationId="AuthDigits8" AutomationProperties.Name="8 digits" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- TOTP refresh period -->
+                        <StackPanel x:Name="PeriodPanel" Margin="0,16,0,0">
+                            <TextBlock Text="REFRESH PERIOD" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                            <Border Style="{StaticResource SegmentedTrack}" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="Period15" GroupName="AuthPeriod" Style="{StaticResource SegmentRadio}" Padding="14,0" MinWidth="82" Content="15 seconds"
+                                                 Click="Option_Click" AutomationProperties.AutomationId="AuthPeriod15" AutomationProperties.Name="Refresh every 15 seconds" />
+                                    <RadioButton x:Name="Period30" GroupName="AuthPeriod" Style="{StaticResource SegmentRadio}" Padding="14,0" MinWidth="82" Content="30 seconds"
+                                                 IsChecked="True" Click="Option_Click" AutomationProperties.AutomationId="AuthPeriod30" AutomationProperties.Name="Refresh every 30 seconds" />
+                                    <RadioButton x:Name="Period60" GroupName="AuthPeriod" Style="{StaticResource SegmentRadio}" Padding="14,0" MinWidth="82" Content="60 seconds"
+                                                 Click="Option_Click" AutomationProperties.AutomationId="AuthPeriod60" AutomationProperties.Name="Refresh every 60 seconds" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- HOTP counter -->
+                        <StackPanel x:Name="CounterPanel" Margin="0,16,0,0" Visibility="Collapsed">
+                            <TextBlock Text="COUNTER" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource IconButtonSurface}" Click="CounterMinus_Click" ToolTip="Decrease counter"
+                                        AutomationProperties.Name="Decrease counter" AutomationProperties.AutomationId="AuthCounterMinus">
+                                    <controls:LucideIcon Kind="minus" Width="15" Height="15" />
+                                </Button>
+                                <TextBox x:Name="CounterBox" Width="132" Height="36" Margin="8,0,8,0" Text="0" TextAlignment="Center"
+                                         FontFamily="{StaticResource MonoFont}" FontSize="14" FontWeight="SemiBold" MaxLength="19"
+                                         VerticalContentAlignment="Center" Padding="8,0"
+                                         AutomationProperties.AutomationId="AuthCounterBox" AutomationProperties.Name="Counter" />
+                                <Button Style="{StaticResource IconButtonSurface}" Click="CounterPlus_Click" ToolTip="Increase counter"
+                                        AutomationProperties.Name="Increase counter" AutomationProperties.AutomationId="AuthCounterPlus">
+                                    <controls:LucideIcon Kind="plus" Width="15" Height="15" />
+                                </Button>
+                                <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" MaxWidth="260"
+                                           Text="The counter advances each time you request the next code." />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border x:Name="ErrorPanel" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                            <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="AuthEditorError" />
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button x:Name="CancelButton" Style="{StaticResource SecondaryButton}" Content="Cancel" MinWidth="92"
+                                IsCancel="True" AutomationProperties.AutomationId="AuthEditorCancel" />
+                        <Button x:Name="SaveButton" Style="{StaticResource PrimaryButton}" MinWidth="132" Margin="10,0,0,0" Click="Save_Click"
+                                IsDefault="True" AutomationProperties.AutomationId="AuthEditorSave">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LucideIcon Kind="check" Width="16" Height="16" StrokeThickness="2.6" />
+                                <TextBlock x:Name="SaveButtonText" Text="Add account" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</Window>

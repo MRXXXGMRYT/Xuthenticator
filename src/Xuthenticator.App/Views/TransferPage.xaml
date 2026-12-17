@@ -1,0 +1,393 @@
+<UserControl x:Class="Xuthenticator.App.Views.TransferPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+             FontFamily="{StaticResource UiFont}">
+    <UserControl.Resources>
+        <Style x:Key="SelectRowCard" TargetType="{x:Type Border}" BasedOn="{StaticResource CardBorder}">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource InputBgBrush}" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="FormatTitle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="28,24,28,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="Import &amp; Export" Style="{StaticResource H1}" AutomationProperties.AutomationId="TransferTitle" />
+            <TextBlock Text="Move accounts, passwords and encrypted backups in and out of your vault." Style="{StaticResource Caption}" Margin="1,5,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" Margin="0,18,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="0,0,0,24">
+
+                <!-- Top row: Import + Encrypted backup -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Import -->
+                    <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="18,16,18,18">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                    <controls:LucideIcon Kind="file-down" Width="17" Height="17" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Import" Style="{StaticResource H2}" FontSize="15" />
+                                    <TextBlock Text="Bring existing codes and logins into your vault." Style="{StaticResource Caption}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Style="{StaticResource BodySecondary}" Margin="0,12,0,0" LineHeight="19"
+                                       Text="Drop in QR images, paste setup links or image URLs, decode Google Authenticator migration codes, load JSON exports or restore an encrypted backup." />
+
+                            <WrapPanel Margin="0,10,0,0">
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="QR images" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="otpauth links" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Image URLs" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Google migration" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="JSON" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,0,6"><TextBlock Text=".xbackup" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
+                            </WrapPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Style="{StaticResource PrimaryButton}" Click="OpenImport_Click"
+                                        AutomationProperties.AutomationId="OpenImportButton" AutomationProperties.Name="Import data">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LucideIcon Kind="file-down" Width="16" Height="16" />
+                                        <TextBlock Text="Import data" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="OpenRestore_Click"
+                                        AutomationProperties.AutomationId="OpenRestoreButton" AutomationProperties.Name="Restore encrypted backup">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LucideIcon Kind="file-lock" Width="15" Height="15" />
+                                        <TextBlock Text="Restore backup" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Encrypted backup -->
+                    <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="18,16,18,18">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                    <controls:LucideIcon Kind="shield-check" Width="17" Height="17" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Encrypted backup" Style="{StaticResource H2}" FontSize="15" />
+                                    <TextBlock Text="One locked file with everything in your vault." Style="{StaticResource Caption}" Margin="0,1,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Style="{StaticResource BodySecondary}" Margin="0,12,0,0" LineHeight="19"
+                                       Text="Create a single .xbackup file containing every account and password, encrypted with its own password using Argon2id + AES-256-GCM. Keep it on a drive you trust." />
+
+                            <Border Style="{StaticResource InfoBanner}" Padding="10,8" Margin="0,12,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LucideIcon Kind="info" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="The backup password is separate from your master password and cannot be recovered." Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </Grid>
+                            </Border>
+
+                            <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="CreateBackup_Click"
+                                    AutomationProperties.AutomationId="CreateBackupButton" AutomationProperties.Name="Create encrypted backup">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:LucideIcon Kind="file-lock" Width="15" Height="15" />
+                                    <TextBlock Text="Create backup" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border x:Name="BackupResultPanel" Style="{StaticResource SuccessBanner}" Margin="0,12,0,0" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LucideIcon Kind="circle-check" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                    <TextBlock x:Name="BackupResultText" Grid.Column="1" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                    <Button Grid.Column="2" Style="{StaticResource LinkButton}" Content="Open folder" Click="BackupOpenFolder_Click" Margin="6,0,0,0" VerticalAlignment="Top" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Export card -->
+                <Border Style="{StaticResource CardBorder}" Padding="18,16,18,18" Margin="0,14,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Export" Style="{StaticResource H2}" FontSize="15" />
+                                <TextBlock Text="Choose items and formats, then save them to a folder you pick." Style="{StaticResource Caption}" Margin="0,1,0,0" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegmentedTrack}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="AuthExportTab" Content="Authenticator" GroupName="ExportTab" Style="{StaticResource SegmentRadio}" Padding="14,0"
+                                                 IsChecked="True" Click="ExportTab_Click" Tag="auth" AutomationProperties.AutomationId="ExportTabAuth" />
+                                    <RadioButton x:Name="PasswordsExportTab" Content="Passwords" GroupName="ExportTab" Style="{StaticResource SegmentRadio}" Padding="14,0"
+                                                 Click="ExportTab_Click" Tag="passwords" AutomationProperties.AutomationId="ExportTabPasswords" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- ===== Authenticator export ===== -->
+                        <StackPanel x:Name="AuthExportPanel" Margin="0,16,0,0">
+                            <!-- Empty -->
+                            <Border Style="{StaticResource InfoBanner}" Visibility="{Binding HasExportAccounts, Converter={StaticResource InverseBoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LucideIcon Kind="key-round" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Margin="9,0,9,0" VerticalAlignment="Center" Text="There are no authenticator accounts to export yet." />
+                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="32" Click="AddAccountFromExport_Click" Content="Add account" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Visibility="{Binding HasExportAccounts, Converter={StaticResource BoolToVis}}">
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="SELECT ACCOUNTS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource LinkButton}" Content="Select all" Click="SelectAllAccounts_Click" AutomationProperties.AutomationId="SelectAllAccounts" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Clear" Click="ClearAccounts_Click" AutomationProperties.AutomationId="ClearAccounts" />
+                                    </StackPanel>
+                                </Grid>
+                                <ListBox ItemsSource="{Binding ExportAccounts}" MaxHeight="176" AutomationProperties.AutomationId="ExportAccountsList">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource SelectRowCard}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
+                                                              AutomationProperties.Name="{Binding Title}" />
+                                                    <Border Grid.Column="1" Style="{StaticResource EntryTile}" Width="30" Height="30" CornerRadius="9" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <controls:LucideIcon Kind="shield-check" Width="16" Height="16" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" Margin="10,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVis}}" />
+                                                    </StackPanel>
+                                                    <Border Grid.Column="3" Style="{StaticResource BadgeBorder}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding KindLabel}" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="FORMATS" Style="{StaticResource SectionLabel}" Margin="0,12,0,8" />
+                                <StackPanel>
+                                    <CheckBox x:Name="AuthFmtMigration" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="AuthFmtMigration">
+                                        <StackPanel Margin="2,0,0,0">
+                                            <TextBlock Text="Google Authenticator migration QR" Style="{StaticResource FormatTitle}" />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="QR code image(s) plus a migration link list. Up to 10 accounts per QR code; scan them in order in Google Authenticator." />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="AuthFmtJson" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="AuthFmtJson">
+                                        <StackPanel Margin="2,0,0,0">
+                                            <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full account export (Xuthenticator-Accounts.json) for re-importing into Xuthenticator." />
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <CheckBox x:Name="AuthFmtUris" IsChecked="True" AutomationProperties.AutomationId="AuthFmtUris">
+                                        <StackPanel Margin="2,0,0,0">
+                                            <TextBlock Text="Setup links (otpauth://)" Style="{StaticResource FormatTitle}" />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="One standard otpauth link per account in a plain text file." />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+
+                                <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                                                   Text="These exports are not encrypted. Anyone with the files can generate your codes — delete them when you are done." />
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <Button Style="{StaticResource PrimaryButton}" Click="ExportAuth_Click"
+                                            AutomationProperties.AutomationId="ExportAuthButton" AutomationProperties.Name="Export accounts to folder">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:LucideIcon Kind="folder" Width="15" Height="15" />
+                                            <TextBlock Text="Export to folder…" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="PreviewQrPack_Click"
+                                            AutomationProperties.AutomationId="PreviewQrPackButton" AutomationProperties.Name="Preview QR pack">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:LucideIcon Kind="qr-code" Width="15" Height="15" />
+                                            <TextBlock Text="Preview QR pack" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <Border x:Name="AuthResultPanel" Style="{StaticResource SuccessBanner}" Margin="0,12,0,0" Visibility="Collapsed">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:LucideIcon Kind="circle-check" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                        <TextBlock x:Name="AuthResultText" Grid.Column="1" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" AutomationProperties.AutomationId="AuthExportResult" />
+                                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" Content="Open folder" Click="AuthOpenFolder_Click" Margin="6,0,0,0" VerticalAlignment="Top" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- ===== Password export ===== -->
+                        <StackPanel x:Name="PasswordsExportPanel" Margin="0,16,0,0" Visibility="Collapsed">
+                            <Border Style="{StaticResource InfoBanner}" Visibility="{Binding HasExportPasswords, Converter={StaticResource InverseBoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LucideIcon Kind="lock-keyhole" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Margin="9,0,9,0" VerticalAlignment="Center" Text="There are no saved passwords to export yet." />
+                                    <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Height="32" Click="AddPasswordFromExport_Click" Content="New password" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Visibility="{Binding HasExportPasswords, Converter={StaticResource BoolToVis}}">
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="SELECT PASSWORDS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource LinkButton}" Content="Select all" Click="SelectAllPasswords_Click" AutomationProperties.AutomationId="SelectAllPasswords" />
+                                        <Button Style="{StaticResource LinkButton}" Content="Clear" Click="ClearPasswords_Click" AutomationProperties.AutomationId="ClearPasswords" />
+                                    </StackPanel>
+                                </Grid>
+                                <ListBox ItemsSource="{Binding ExportPasswords}" MaxHeight="176" AutomationProperties.AutomationId="ExportPasswordsList">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource SelectRowCard}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center"
+                                                              AutomationProperties.Name="{Binding Title}" />
+                                                    <Border Grid.Column="1" Style="{StaticResource EntryTile}" Width="30" Height="30" CornerRadius="9" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <controls:LucideIcon Kind="shield-check" Width="16" Height="16" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="2" Margin="10,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                                                   Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVis}}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock Text="FORMATS" Style="{StaticResource SectionLabel}" Margin="0,12,0,8" />
+                                <CheckBox x:Name="PasswordFmtCsv" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="PasswordFmtCsv">
+                                    <StackPanel Margin="2,0,0,0">
+                                        <TextBlock Text="CSV spreadsheet" Style="{StaticResource FormatTitle}" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Columns for name, account and password (Xuthenticator-Passwords.csv)." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox x:Name="PasswordFmtJson" IsChecked="True" AutomationProperties.AutomationId="PasswordFmtJson">
+                                    <StackPanel Margin="2,0,0,0">
+                                        <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full password export (Xuthenticator-Passwords.json) that can be re-imported into Xuthenticator." />
+                                    </StackPanel>
+                                </CheckBox>
+
+                                <Border Style="{StaticResource WarningBanner}" Margin="0,12,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
+                                                   Text="Password exports are unencrypted plain text. Prefer an encrypted backup and delete exported files when you are done." />
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <Button Style="{StaticResource PrimaryButton}" Click="ExportPasswords_Click"
+                                            AutomationProperties.AutomationId="ExportPasswordsButton" AutomationProperties.Name="Export passwords to folder">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:LucideIcon Kind="folder" Width="15" Height="15" />
+                                            <TextBlock Text="Export to folder…" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CreateBackup_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <controls:LucideIcon Kind="file-lock" Width="15" Height="15" />
+                                            <TextBlock Text="Encrypted backup" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <Border x:Name="PasswordResultPanel" Style="{StaticResource SuccessBanner}" Margin="0,12,0,0" Visibility="Collapsed">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:LucideIcon Kind="circle-check" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                        <TextBlock x:Name="PasswordResultText" Grid.Column="1" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" AutomationProperties.AutomationId="PasswordExportResult" />
+                                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" Content="Open folder" Click="PasswordOpenFolder_Click" Margin="6,0,0,0" VerticalAlignment="Top" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

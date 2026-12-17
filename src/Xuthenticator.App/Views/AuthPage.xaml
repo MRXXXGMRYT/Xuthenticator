@@ -1,0 +1,255 @@
+<UserControl x:Class="Xuthenticator.App.Views.AuthPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+             FontFamily="{StaticResource UiFont}">
+    <UserControl.Resources>
+        <Style x:Key="AuthCard" TargetType="{x:Type Border}" BasedOn="{StaticResource CardBorder}">
+            <Setter Property="Padding" Value="16,14,12,14" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AuthCodeText" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="29" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCodeHidden}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="28,24,28,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Authenticator" Style="{StaticResource H1}" AutomationProperties.AutomationId="AuthTitle" />
+                <TextBlock Text="Time-based and counter-based codes, generated on this PC." Style="{StaticResource Caption}" Margin="1,5,0,0" />
+            </StackPanel>
+            <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Click="AddAuth_Click"
+                    AutomationProperties.AutomationId="AddAuthButton" AutomationProperties.Name="Add account">
+                <StackPanel Orientation="Horizontal">
+                    <controls:LucideIcon Kind="plus" Width="16" Height="16" StrokeThickness="2.4" />
+                    <TextBlock Text="Add account" Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Toolbar: search + filter chips -->
+        <Grid Grid.Row="1" Margin="0,20,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border HorizontalAlignment="Left" Width="300">
+                <Grid>
+                    <TextBox x:Name="SearchBox" Height="38" Padding="36,0,12,0" Tag="Search accounts…"
+                             Text="{Binding AuthSearch, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.AutomationId="AuthSearchBox" AutomationProperties.Name="Search accounts" />
+                    <controls:LucideIcon Kind="search" Width="16" Height="16" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False" />
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButtonSurface}" Width="36" Height="36" Margin="0,0,10,0" Click="ToggleCodes_Click"
+                        ToolTip="{Binding CodesToggleToolTip}" AutomationProperties.AutomationId="AuthCodesVisibility"
+                        AutomationProperties.Name="Show or hide codes">
+                    <Grid Width="18" Height="18">
+                        <controls:LucideIcon Kind="eye" Width="17" Height="17" Visibility="{Binding IsCodesHidden, Converter={StaticResource BoolToVis}}" />
+                        <controls:LucideIcon Kind="eye-off" Width="17" Height="17" Visibility="{Binding CodesVisible, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+                </Button>
+                <RadioButton Content="All" GroupName="AuthFilter" Style="{StaticResource ChipToggle}" Margin="0"
+                             IsChecked="{Binding IsFilterAll, Mode=TwoWay}" AutomationProperties.AutomationId="FilterAll" />
+                <RadioButton Content="Time-based" GroupName="AuthFilter" Style="{StaticResource ChipToggle}"
+                             IsChecked="{Binding IsFilterTotp, Mode=TwoWay}" AutomationProperties.AutomationId="FilterTotp" />
+                <RadioButton Content="Counter-based" GroupName="AuthFilter" Style="{StaticResource ChipToggle}"
+                             IsChecked="{Binding IsFilterHotp, Mode=TwoWay}" AutomationProperties.AutomationId="FilterHotp" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Content -->
+        <Grid Grid.Row="2">
+            <!-- Codes -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                          Visibility="{Binding HasFilteredAuth, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding AuthItems}" Margin="0,0,-12,-12" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" VerticalAlignment="Top" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource AuthCard}" Margin="0,0,12,12">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Account header -->
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource EntryTile}" Width="38" Height="38" CornerRadius="11">
+                                            <controls:LucideIcon Kind="shield-check" Width="20" Height="20" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"
+                                                       Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30" Tag="{Binding}" Click="ShowQr_Click"
+                                                    ToolTip="Show QR code" AutomationProperties.Name="Show QR code">
+                                                <controls:LucideIcon Kind="qr-code" Width="15" Height="15" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButton}" Width="30" Height="30" Tag="{Binding}" Click="EditAuth_Click"
+                                                    ToolTip="Edit account" AutomationProperties.Name="Edit account">
+                                                <controls:LucideIcon Kind="pencil" Width="15" Height="15" />
+                                            </Button>
+                                            <Button Style="{StaticResource IconButtonDanger}" Width="30" Height="30" Tag="{Binding}" Click="DeleteAuth_Click"
+                                                    ToolTip="Delete account" AutomationProperties.Name="Delete account">
+                                                <controls:LucideIcon Kind="trash-2" Width="15" Height="15" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- Code row -->
+                                    <Grid Grid.Row="1" Margin="0,12,0,12" VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Button Style="{StaticResource CodeButton}" HorizontalAlignment="Left" Tag="{Binding}" Click="CopyCode_Click"
+                                                MouseEnter="CodeButton_MouseEnter" MouseLeave="CodeButton_MouseLeave"
+                                                ToolTip="Click to copy this code" AutomationProperties.Name="Copy code"
+                                                AutomationProperties.AutomationId="AuthCodeButton">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding DisplayCode}" Style="{StaticResource AuthCodeText}"
+                                                           AutomationProperties.AutomationId="AuthCodeText" />
+                                                <Grid Width="18" Height="18" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <controls:LucideIcon Kind="copy" Width="15" Height="15" Foreground="{DynamicResource TextMutedBrush}"
+                                                                         Visibility="{Binding IsCopied, Converter={StaticResource InverseBoolToVis}}" />
+                                                    <controls:LucideIcon Kind="check" Width="17" Height="17" StrokeThickness="2.8" Foreground="{DynamicResource SuccessBrush}"
+                                                                         Visibility="{Binding IsCopied, Converter={StaticResource BoolToVis}}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Button>
+
+                                        <!-- Time-based countdown -->
+                                        <Grid Grid.Column="1" Width="40" Height="40" Margin="8,0,4,0" ToolTip="Seconds until this code refreshes"
+                                              Visibility="{Binding IsTotp, Converter={StaticResource BoolToVis}}">
+                                            <controls:CountdownRing Fraction="{Binding RemainingFraction}" RingBrush="{Binding RingBrush}" RingThickness="3" />
+                                            <TextBlock Text="{Binding RemainingSeconds}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <!-- Counter-based next code -->
+                                        <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Height="34" Padding="11,0" Margin="8,0,2,0"
+                                                Tag="{Binding}" Click="NextHotp_Click" ToolTip="Advance the counter and generate the next code"
+                                                AutomationProperties.Name="Next code" AutomationProperties.AutomationId="HotpNextButton"
+                                                Visibility="{Binding IsHotp, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:LucideIcon Kind="refresh-cw" Width="13" Height="13" />
+                                                <TextBlock Text="Next" Margin="6,0,0,0" FontSize="12.5" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Meta badges -->
+                                    <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                        <Border Style="{StaticResource BadgeBorder}">
+                                            <TextBlock Text="{Binding KindLabel}" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Style="{StaticResource BadgeBorder}" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding AlgoLabel}" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
+                                        </Border>
+                                        <Border Style="{StaticResource BadgeBorder}" Margin="6,0,0,0"
+                                                Visibility="{Binding IsHotp, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding CounterLabel}" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" />
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Empty vault -->
+            <Border Style="{StaticResource CardBorder}" MaxWidth="460" Padding="34,32" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding ShowAuthEmpty, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Border Width="58" Height="58" CornerRadius="17" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+                        <controls:LucideIcon Kind="qr-code" Width="27" Height="27" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="No authenticator accounts yet" Style="{StaticResource H2}" FontSize="17" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Style="{StaticResource BodySecondary}" TextAlignment="Center" Margin="4,8,4,0" LineHeight="19"
+                               Text="Add an account with a setup key, or import QR codes and links from another authenticator app." />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0">
+                        <Button Style="{StaticResource PrimaryButton}" Click="AddAuth_Click" AutomationProperties.AutomationId="EmptyAddAuth">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LucideIcon Kind="plus" Width="15" Height="15" StrokeThickness="2.4" />
+                                <TextBlock Text="Add account" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="GoImport_Click" AutomationProperties.AutomationId="EmptyImportAuth">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LucideIcon Kind="arrow-down-up" Width="15" Height="15" />
+                                <TextBlock Text="Import" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- No search results -->
+            <Border Style="{StaticResource CardBorder}" MaxWidth="440" Padding="34,30" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding ShowAuthNoResults, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Border Width="54" Height="54" CornerRadius="16" Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+                        <controls:LucideIcon Kind="search" Width="24" Height="24" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="No matching accounts" Style="{StaticResource H2}" FontSize="17" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    <TextBlock Style="{StaticResource BodySecondary}" TextAlignment="Center" Margin="4,8,4,0"
+                               Text="Try a different search term, or clear the filter to see every account." />
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,20,0,0" Click="ClearFilters_Click"
+                            AutomationProperties.AutomationId="ClearAuthFilters">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:LucideIcon Kind="x" Width="15" Height="15" />
+                            <TextBlock Text="Clear search &amp; filters" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

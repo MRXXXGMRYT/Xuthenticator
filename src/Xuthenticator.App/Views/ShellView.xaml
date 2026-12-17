@@ -1,0 +1,112 @@
+<UserControl x:Class="Xuthenticator.App.Views.ShellView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+             FontFamily="{StaticResource UiFont}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="216" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+            <Grid Margin="12,16,12,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="VAULT" Style="{StaticResource SectionLabel}" Margin="11,2,0,10" />
+
+                <StackPanel Grid.Row="1">
+                    <RadioButton x:Name="NavAuth" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
+                                 IsChecked="{Binding IsAuthPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavAuth" AutomationProperties.Name="Authenticator">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="key-round" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Authenticator" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding AuthCount}" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" />
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavPasswords" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
+                                 IsChecked="{Binding IsPasswordsPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavPasswords" AutomationProperties.Name="Passwords">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="lock-keyhole" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Passwords" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding PasswordCount}" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" />
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavTransfer" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
+                                 IsChecked="{Binding IsTransferPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavTransfer" AutomationProperties.Name="Import and Export">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="arrow-down-up" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Import &amp; Export" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavRadio}" GroupName="ShellNav"
+                                 IsChecked="{Binding IsSettingsPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavSettings" AutomationProperties.Name="Settings">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="settings" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Settings" Margin="10,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </RadioButton>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2">
+                    <Button Style="{StaticResource SecondaryButton}" Height="38" Click="LockButton_Click"
+                            AutomationProperties.AutomationId="SidebarLockButton" AutomationProperties.Name="Lock vault" ToolTip="Lock vault (Ctrl+L)">
+                        <StackPanel Orientation="Horizontal">
+                            <controls:LucideIcon Kind="lock" Width="15" Height="15" />
+                            <TextBlock Text="Lock vault" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Border Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12,11" Margin="0,10,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LucideIcon Kind="shield-check" Width="15" Height="15" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Encrypted locally" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="Argon2id + AES-256-GCM" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                            <TextBlock Text="Nothing leaves this PC." Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Pages -->
+        <Grid Grid.Column="1" Background="{DynamicResource BgBrush}">
+            <ContentControl x:Name="AuthHost" Focusable="False" Visibility="{Binding IsAuthPage, Converter={StaticResource BoolToVis}}" />
+            <ContentControl x:Name="PasswordsHost" Focusable="False" Visibility="{Binding IsPasswordsPage, Converter={StaticResource BoolToVis}}" />
+            <ContentControl x:Name="TransferHost" Focusable="False" Visibility="{Binding IsTransferPage, Converter={StaticResource BoolToVis}}" />
+            <ContentControl x:Name="SettingsHost" Focusable="False" Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" />
+        </Grid>
+    </Grid>
+</UserControl>

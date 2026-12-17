@@ -1,0 +1,234 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Xuthenticator icon" width="112" height="112">
+</p>
+
+<h1 align="center">Xuthenticator</h1>
+
+<p align="center">
+  A secure, lightweight, local-first authenticator and password vault for Windows.
+</p>
+
+<p align="center">
+  <a href="https://github.com/MRXXXGMRYT/Xuthenticator/actions/workflows/ci.yml"><img src="https://github.com/MRXXXGMRYT/Xuthenticator/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/MRXXXGMRYT/Xuthenticator/releases/latest"><img src="https://img.shields.io/github/v/release/MRXXXGMRYT/Xuthenticator" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6.svg" alt="Windows x64">
+</p>
+
+---
+
+**Xuthenticator** keeps your one-time codes and everyday passwords in a single encrypted vault that never leaves your PC. No account, no telemetry, no cloud sync, no subscriptions — just a fast native Windows app with a premium interface, a system tray companion and a proper installer.
+
+> [!IMPORTANT]
+> **OS-wide password-field prompts are not included by design.** Xuthenticator does **not** detect password fields in browsers, apps or games and does **not** offer to fill or generate passwords there. Doing that safely is impossible: it requires global keyboard/mouse hooks or process injection, which is a security risk and is blocked or flagged as cheating by many games and anti-cheat systems. Passwords live in the vault's **Passwords** page, where you can generate, reveal, copy and paste them yourself.
+
+## Features
+
+### Authenticator
+- **Codes hidden by default** — every code is masked as dots. One global eye button reveals or hides all codes at once; hovering a single code with the mouse briefly reveals only that code, and the copy button still copies the code while it stays masked. Revealed state resets when you leave the page or lock the vault.
+- **TOTP** (time-based) and **HOTP** (counter-based) accounts.
+- SHA-1, SHA-256 and SHA-512; 6 or 8 digits; 15, 30 or 60 second periods; HOTP counter with a one-click **Next code** action.
+- Editable entries with **Name** (optional), **Account** (required) and **Key** (required, Base32).
+- Live refresh ring, one-click copy (with clipboard auto-clear), search and All / TOTP / HOTP filters.
+- Per-account **QR code** window with a copyable `otpauth://` setup link and PNG export.
+- Matching Lucide **shield-check** entry tiles across account cards, password rows, import review, export lists and QR windows.
+
+### Passwords
+- Store **Name** (optional), **Account** (required) and **Password** (required) for each login.
+- **Hidden by default** — every password is masked as `********` until you click the eye icon. Revealed values hide again when you switch pages or lock the vault.
+- Built-in **suggested password generator**: adjustable length, uppercase / lowercase / digits / symbols, exclude look-alikes, strength meter, regenerate and apply.
+- Copy, reveal, edit, delete and search.
+
+### Import & export
+- Paste `otpauth://` links, Google Authenticator migration links, `https://` QR image URLs or a Xuthenticator JSON export — one per line.
+- Import from QR image files, `.txt`, `.json` or encrypted `.xbackup` files, paste a QR image straight from the clipboard, or fetch a QR image from a URL.
+- **Review before adding:** every imported item is parsed locally, listed with its issuer/account/type, duplicates are flagged (`ALREADY IN VAULT` / `DUPLICATE`) and unchecked by default. Nothing is written until you press **Import selected**.
+- Export authenticator accounts as **Google Authenticator migration QR codes** (PNG images, up to 10 accounts per code, plus a migration link list), a Xuthenticator JSON file, or a plain-text `otpauth://` list.
+- Export passwords as **CSV** or **JSON**, with a clear warning that these files are not encrypted.
+- Create and restore **encrypted backups** (`.xbackup`) protected by a separate backup password. Backups contain both accounts and passwords.
+
+### Security
+- **Everything is encrypted locally** with **Argon2id** (64 MiB memory, 3 iterations, 2 lanes, 16-byte salt) and **AES-256-GCM** (12-byte nonce, 16-byte authentication tag). The header (format, version, KDF parameters, salt) is bound as additional authenticated data.
+- Your master password is never stored. A wrong password or tampered vault cannot be decrypted.
+- **Optional master-password hints** (off by default): save up to three one-line hints (32 characters each) in Settings. The lock screen starts with no hints; each incorrect master password attempt reveals one more — one after the first wrong attempt, two after the second, all three after the third (or as many as you saved). Hints reset whenever the vault is unlocked. They are stored **unencrypted** in `settings.json` so they can be shown before the vault is unlocked — never put your master password, or an obvious part of it, in a hint.
+- **5-second delete confirmation:** deleting an authenticator or password asks *Are you sure? / This action can't be undone* with **No** as the default choice. **Yes** stays disabled while it counts down `5 → 4 → 3 → 2 → 1`, and only becomes clickable once the button reads **Yes**.
+- **Auto-lock** after inactivity (default 5 minutes; configurable: Never, 1, 5, 15, 30 or 60 minutes), and immediately when Windows is locked, the session is disconnected, or the PC suspends.
+- **Clipboard auto-clear** (default 30 seconds): copied codes and passwords are wiped automatically, but only if the clipboard still contains the value Xuthenticator put there.
+- **Atomic saves** — every change is written to a temporary file and swapped in with `File.Replace`, keeping the previous encrypted vault as `vault.xvault.bak`. The backup is only used if the main vault is missing or structurally corrupt, never when password authentication fails.
+- **Nothing leaves your computer.** There is no account system, no analytics, no update pings and no network traffic — the only outbound request Xuthenticator ever makes is fetching a QR image from a URL you explicitly paste.
+- Master password change re-encrypts the vault with a fresh key and salt (and rewrites the backup snapshot with the new password).
+- Vault data can only be unlocked inside the app; the tray quick actions wait behind the lock screen when the vault is locked.
+
+### Tray, startup and desktop integration
+Right-click the tray icon for:
+
+| Tray item | Behaviour |
+| --- | --- |
+| **Open Xuthenticator** | Shows and focuses the main window. |
+| **Add new... → Authenticator** | Opens *only* the add-authenticator window (the main window stays hidden). |
+| **Add new... → Password** | Opens *only* the add-password window (the main window stays hidden). |
+| **Get code** | Opens the app on the **Authenticator** tab only. |
+| **View passwords** | Opens the app on the **Passwords** tab only. |
+| **Quit Xuthenticator** | Exits cleanly. |
+
+- Closing the window hides it to the tray (first time shows a short notification); **Keep running in the tray** can be turned off in Settings.
+- **Launch at sign-in** registers `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Xuthenticator` with `"Xuthenticator.exe" --minimized`. On sign-in the app starts quietly in the tray on the lock screen. No administrator rights are required.
+- Single instance: launching Xuthenticator again brings the existing hidden window back instead of starting a second copy.
+- The tray menu is custom-rendered to match the active theme — dark or light surface, rounded hover pills, high-contrast text and arrows — for both the main menu and the **Add new...** submenu, replacing Windows' default blue selection highlight.
+- Themes: **Dark**, **Light** and **System**. Dark is the default.
+- Icons come exclusively from **[Lucide](https://lucide.dev)**. **Inter** and **JetBrains Mono** fonts are bundled.
+
+## Screenshots
+
+| Authenticator — codes hidden by default | Authenticator — all codes revealed |
+| --- | --- |
+| ![Authenticator page with codes masked by default](docs/screenshots/auth.png) | ![Authenticator page with all codes revealed by the eye button](docs/screenshots/auth-visible.png) |
+| **Hovering reveals one code** | **Add account** |
+| ![Hovering an auth card reveals only that code](docs/screenshots/auth-hover.png) | ![Add authenticator window](docs/screenshots/add-account.png) |
+| **QR code** | **Lock screen — one hint after a wrong attempt** |
+| ![Account QR code window](docs/screenshots/qr-code.png) | ![Lock screen after one wrong password showing one hint](docs/screenshots/lock.png) |
+| **Lock screen — all three hints** | **5-second delete confirmation** |
+| ![Lock screen after three wrong passwords showing all three hints](docs/screenshots/lock-hints.png) | ![Delete confirmation dialog counting down before Yes is enabled](docs/screenshots/delete-confirm.png) |
+| **Passwords (hidden by default)** | **Passwords (revealed)** |
+| ![Passwords page with masked passwords](docs/screenshots/passwords.png) | ![Passwords page with one password revealed](docs/screenshots/passwords-revealed.png) |
+| **Add password and generator** | **Import review with duplicate detection** |
+| ![Add password window with suggested password generator](docs/screenshots/add-password.png) | ![Import review window with shield-check tiles and duplicate badges](docs/screenshots/import-review.png) |
+| **Import & export** | **Authenticator export formats** |
+| ![Import and Export page](docs/screenshots/transfer.png) | ![Export authenticator formats](docs/screenshots/transfer-export.png) |
+| **Password export** | **Settings — appearance and security** |
+| ![Export passwords formats](docs/screenshots/transfer-passwords.png) | ![Settings page showing theme, auto-lock, clipboard and master password](docs/screenshots/settings.png) |
+| **Settings — password hints** | **Settings — startup, tray and about** |
+| ![Settings page showing the optional password hints fields and the plaintext storage note](docs/screenshots/settings-hints.png) | ![Settings page scrolled to startup, tray and about](docs/screenshots/settings-advanced.png) |
+| **Tray menu** | **Tray menu — Add new submenu** |
+| ![Dark tray context menu with Get code hovered](docs/screenshots/tray-menu.png) | ![Dark tray context menu with the Add new submenu open and Authenticator hovered](docs/screenshots/tray-submenu.png) |
+
+## Download & install
+
+Grab the latest build from the [**Releases page**](https://github.com/MRXXXGMRYT/Xuthenticator/releases/latest).
+
+| Asset | What it is |
+| --- | --- |
+| `Xuthenticator-Setup-<version>.exe` | Recommended. Per-user installer — no administrator rights needed. |
+| `Xuthenticator-<version>-portable.zip` | Portable build. Extract anywhere and run `Xuthenticator.exe`. |
+| `Xuthenticator-<version>.exe` | Single-file portable build. Self-contained; extracts its runtime on first launch, which takes a few extra seconds once. |
+| `SHA256SUMS.txt` | SHA-256 checksums for every asset. |
+
+The installer:
+- Installs into `%LOCALAPPDATA%\Programs\Xuthenticator` (you can choose another folder).
+- Creates **Desktop** and **Start Menu** shortcuts.
+- Offers an optional **"Start Xuthenticator when I sign in to Windows"** task (equivalent to the *Launch at sign-in* switch in Settings).
+- Registers a standard uninstaller in **Apps & features**. Uninstalling keeps your encrypted vault in `%LOCALAPPDATA%\Xuthenticator` so you never lose codes or passwords; delete that folder manually if you want to remove everything.
+
+The app is self-contained — you do not need to install .NET separately.
+
+**Verify a download** (PowerShell):
+
+```powershell
+Get-FileHash .\Xuthenticator-Setup-1.0.0.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+**Run from source or portable:**
+
+```powershell
+Xuthenticator.exe --data-dir D:\MyVault
+```
+
+By default the vault lives in `%LOCALAPPDATA%\Xuthenticator`. `--data-dir <path>` or the `XUTHENTICATOR_DATA_DIR` environment variable points it elsewhere.
+
+### System requirements
+- Windows 10 (64-bit) or Windows 11.
+- x64 processor.
+- No internet connection required.
+
+## First run
+
+1. Launch Xuthenticator and choose a strong **master password**. It cannot be recovered — there is no backdoor and no password reset.
+2. Add authenticator accounts with **Add account** (issuer/account name, secret key, or import from a QR code / Google Authenticator).
+3. Optionally add logins on the **Passwords** page, or let the generator suggest one.
+4. Optionally turn on **Password hints** in Settings and save up to three short one-liners that the lock screen will reveal one at a time after wrong master-password attempts.
+5. Turn on **Launch at sign-in** in Settings if you want codes a click away from the tray after you log in to Windows.
+
+## Vault data
+
+Everything sensitive is stored in a single encrypted file:
+
+| File | Purpose |
+| --- | --- |
+| `%LOCALAPPDATA%\Xuthenticator\vault.xvault` | Encrypted vault (authenticator accounts + passwords). |
+| `%LOCALAPPDATA%\Xuthenticator\vault.xvault.bak` | Previous encrypted vault snapshot for crash/corruption recovery. |
+| `%LOCALAPPDATA%\Xuthenticator\settings.json` | Preferences: theme, auto-lock minutes, clipboard seconds, tray behaviour, and — only if you enable them — up to three password hints stored **in plain text** so the lock screen can show them before unlocking. |
+
+The vault file format (`xuthenticator-vault`) and encrypted backup format (`xuthenticator-backup`) are JSON envelopes:
+
+```json
+{
+  "format": "xuthenticator-vault",
+  "version": 1,
+  "kdf": { "algorithm": "argon2id", "memoryKiB": 65536, "iterations": 3, "parallelism": 2, "salt": "<base64>" },
+  "cipher": { "algorithm": "AES-256-GCM", "nonce": "<base64>", "tag": "<base64>", "ciphertext": "<base64>" }
+}
+```
+
+Encryption keys derive from your master password (or a backup password for `.xbackup` files) using Argon2id and are zeroed from memory after use. Plaintext exports (Google Authenticator QR PNGs, JSON, `otpauth://` lists, password CSV/JSON) are **not encrypted** — the export page warns you; delete those files when you are done. Optional password hints are also stored unencrypted in `settings.json`; do not put your master password in a hint.
+
+## Build from source
+
+**Prerequisites:** [.NET SDK 11](https://dotnet.microsoft.com/download) and Windows x64. [Inno Setup 6.7.3](https://jrsoftware.org/isdl.php) is only needed to compile the installer.
+
+```powershell
+# Restore, build and test
+dotnet build Xuthenticator.slnx -c Release
+dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Release
+
+# Run the app
+dotnet run --project src/Xuthenticator.App -c Release
+
+# Build portable + installer + checksums into artifacts\v<version>\
+powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.0.0
+```
+
+The release script publishes a self-contained `win-x64` folder build, a single-file portable exe and a portable zip, compiles the Inno Setup installer if `ISCC.exe` is found (override the path with `-IsccPath`), and writes `SHA256SUMS.txt`. CI runs the build and tests on every push and pull request; pushing a `v*` tag runs the same steps on GitHub Actions and attaches the artifacts to a GitHub Release.
+
+## Project structure
+
+```
+Xuthenticator.slnx
+src/
+  Xuthenticator.Core/            UI-independent core library (net11.0-windows)
+    Security/                    VaultCrypto (Argon2id + AES-256-GCM), VaultService, PasswordGenerator
+    Otp/                         TOTP/HOTP engine, Base32, otpauth URI + Google migration codecs, validation
+    Qr/                          QR generation and decoding (QRCoder, ZXing.Net)
+    ImportExport/                Import service and export models (URIs, JSON, CSV, backups, QR images)
+    Models/                      AuthEntry, PasswordEntry, VaultData
+    Services/                    QR image URL fetcher (the only optional network code)
+  Xuthenticator.App/             WPF desktop app (net11.0-windows)
+    Views/                       MainWindow, onboarding, lock, shell, pages and dialogs
+    ViewModels/                  Shell and Settings view models
+    Controls/                    Lucide icon control + embedded icon geometry
+    Theme/                       Dark/Light resource dictionaries and control styles
+    Services/                    Tray, clipboard, startup, settings, theme, paths, export
+    Assets/                      App icon and embedded Inter / JetBrains Mono fonts
+tests/
+  Xuthenticator.Core.Tests/      xUnit test suite (crypto, OTP, URIs, migration, import/export)
+installer/
+  Xuthenticator.iss              Inno Setup script
+build/
+  build-release.ps1              Reproducible release packaging script
+docs/screenshots/                Screenshots used in this README
+.github/workflows/               CI and release workflows
+```
+
+## Tests
+
+```powershell
+dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Release
+```
+
+The suite covers vault encryption/decryption, tamper detection, wrong-password handling, backup recovery rules, key derivation parameters, TOTP/HOTP generation against RFC test vectors, Base32, `otpauth://` parsing and formatting, Google Authenticator migration protobuf encoding/decoding (including the 10-account chunking limit), QR encoding, password generator policy, import parsing (paste, files, JSON, backups, QR images), duplicate detection and export contents.
+
+## License
+
+[MIT](LICENSE) © Xuthenticator contributors.
+
+Third-party components (Lucide icons, Inter and JetBrains Mono fonts, Konscious Argon2, QRCoder, ZXing.Net, .NET) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

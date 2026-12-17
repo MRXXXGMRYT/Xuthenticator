@@ -1,0 +1,245 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using Xuthenticator.Core.ImportExport;
+using Xuthenticator.Core.Models;
+
+namespace Xuthenticator.App.Views;
+
+public partial class TransferPage : UserControl
+{
+    private readonly AppController _app;
+    private string _authResultFolder = string.Empty;
+    private string _passwordResultFolder = string.Empty;
+    private string _backupFolder = string.Empty;
+
+    public TransferPage(AppController app)
+    {
+        _app = app;
+        InitializeComponent();
+        ShowTab("auth");
+    }
+
+    private void ShowTab(string tab)
+    {
+        var auth = tab != "passwords";
+        AuthExportPanel.Visibility = auth ? Visibility.Visible : Visibility.Collapsed;
+        PasswordsExportPanel.Visibility = auth ? Visibility.Collapsed : Visibility.Visible;
+        AuthExportTab.IsChecked = auth;
+        PasswordsExportTab.IsChecked = !auth;
+    }
+
+    private void ExportTab_Click(object sender, RoutedEventArgs e)
+    {
+        ShowTab((sender as FrameworkElement)?.Tag as string ?? "auth");
+    }
+
+    // ------------------------------- Import / backup -------------------------------
+    private void OpenImport_Click(object sender, RoutedEventArgs e) => _app.OpenImportWindow(backupMode: false);
+
+    private void OpenRestore_Click(object sender, RoutedEventArgs e) => _app.OpenImportWindow(backupMode: true);
+
+    private void CreateBackup_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _app.ExportEncryptedBackup();
+        if (string.IsNullOrEmpty(path))
+        {
+            return;
+        }
+
+        _backupFolder = Path.GetDirectoryName(path) ?? string.Empty;
+        BackupResultText.Text = "Backup created: " + path;
+        BackupResultPanel.Visibility = Visibility.Visible;
+    }
+
+    private void BackupOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_backupFolder.Length > 0)
+        {
+            _app.OpenFolder(_backupFolder);
+        }
+    }
+
+    // ------------------------------- Account export -------------------------------
+    private void AddAccountFromExport_Click(object sender, RoutedEventArgs e) => _app.OpenAuthEditor(null);
+
+    private void SelectAllAccounts_Click(object sender, RoutedEventArgs e) => SetAccountsSelected(true);
+
+    private void ClearAccounts_Click(object sender, RoutedEventArgs e) => SetAccountsSelected(false);
+
+    private void SetAccountsSelected(bool selected)
+    {
+        foreach (var item in _app.Shell.ExportAccounts)
+        {
+            item.IsSelected = selected;
+        }
+    }
+
+    private List<AuthEntry> SelectedAccounts() =>
+        _app.Shell.ExportAccounts.Where(item => item.IsSelected).Select(item => item.Entry).ToList();
+
+    private static string DefaultExportFolder()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return Directory.Exists(documents) ? documents : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    }
+
+    private string? PickFolder(string title)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = title,
+            InitialDirectory = DefaultExportFolder(),
+            Multiselect = false,
+        };
+        var owner = _app.GetDialogOwner();
+        var picked = owner is not null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
+        return picked == true ? dialog.FolderName : null;
+    }
+
+    private void PreviewQrPack_Click(object sender, RoutedEventArgs e)
+    {
+        var accounts = SelectedAccounts();
+        if (accounts.Count == 0)
+        {
+            _app.Toast("Select at least one account to preview.", ToastKind.Info);
+            return;
+        }
+
+        _app.ShowDialog(new QrPackWindow(_app, accounts));
+    }
+
+    private void ExportAuth_Click(object sender, RoutedEventArgs e)
+    {
+        var accounts = SelectedAccounts();
+        if (accounts.Count == 0)
+        {
+            _app.Toast("Select at least one account to export.", ToastKind.Info);
+            return;
+        }
+
+        var formats = AuthExportFormats.None;
+        if (AuthFmtMigration.IsChecked == true)
+        {
+            formats |= AuthExportFormats.GoogleMigration;
+        }
+
+        if (AuthFmtJson.IsChecked == true)
+        {
+            formats |= AuthExportFormats.Json;
+        }
+
+        if (AuthFmtUris.IsChecked == true)
+        {
+            formats |= AuthExportFormats.UriList;
+        }
+
+        if (formats == AuthExportFormats.None)
+        {
+            _app.Toast("Select at least one export format.", ToastKind.Info);
+            return;
+        }
+
+        var parent = PickFolder("Choose where to save the account export");
+        if (parent is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var folder = ExportService.CreateExportFolder(parent, "Accounts");
+            var files = ExportService.ExportAccounts(folder, accounts, formats);
+            _authResultFolder = folder;
+            AuthResultText.Text = $"Exported {accounts.Count} {(accounts.Count == 1 ? "account" : "accounts")} · {files.Count} {(files.Count == 1 ? "file" : "files")} saved to {folder}";
+            AuthResultPanel.Visibility = Visibility.Visible;
+            _app.Toast(accounts.Count == 1 ? "Exported 1 account" : $"Exported {accounts.Count} accounts", ToastKind.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _app.Toast("The export could not be saved: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private void AuthOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_authResultFolder.Length > 0)
+        {
+            _app.OpenFolder(_authResultFolder);
+        }
+    }
+
+    // ------------------------------- Password export -------------------------------
+    private void AddPasswordFromExport_Click(object sender, RoutedEventArgs e) => _app.OpenPasswordEditor(null);
+
+    private void SelectAllPasswords_Click(object sender, RoutedEventArgs e) => SetPasswordsSelected(true);
+
+    private void ClearPasswords_Click(object sender, RoutedEventArgs e) => SetPasswordsSelected(false);
+
+    private void SetPasswordsSelected(bool selected)
+    {
+        foreach (var item in _app.Shell.ExportPasswords)
+        {
+            item.IsSelected = selected;
+        }
+    }
+
+    private List<PasswordEntry> SelectedPasswords() =>
+        _app.Shell.ExportPasswords.Where(item => item.IsSelected).Select(item => item.Entry).ToList();
+
+    private void ExportPasswords_Click(object sender, RoutedEventArgs e)
+    {
+        var passwords = SelectedPasswords();
+        if (passwords.Count == 0)
+        {
+            _app.Toast("Select at least one password to export.", ToastKind.Info);
+            return;
+        }
+
+        var formats = PasswordExportFormats.None;
+        if (PasswordFmtCsv.IsChecked == true)
+        {
+            formats |= PasswordExportFormats.Csv;
+        }
+
+        if (PasswordFmtJson.IsChecked == true)
+        {
+            formats |= PasswordExportFormats.Json;
+        }
+
+        if (formats == PasswordExportFormats.None)
+        {
+            _app.Toast("Select at least one export format.", ToastKind.Info);
+            return;
+        }
+
+        var parent = PickFolder("Choose where to save the password export");
+        if (parent is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var folder = ExportService.CreateExportFolder(parent, "Passwords");
+            var files = ExportService.ExportPasswords(folder, passwords, formats);
+            _passwordResultFolder = folder;
+            PasswordResultText.Text = $"Exported {passwords.Count} {(passwords.Count == 1 ? "password" : "passwords")} · {files.Count} {(files.Count == 1 ? "file" : "files")} saved to {folder}";
+            PasswordResultPanel.Visibility = Visibility.Visible;
+            _app.Toast(passwords.Count == 1 ? "Exported 1 password" : $"Exported {passwords.Count} passwords", ToastKind.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _app.Toast("The export could not be saved: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private void PasswordOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_passwordResultFolder.Length > 0)
+        {
+            _app.OpenFolder(_passwordResultFolder);
+        }
+    }
+}

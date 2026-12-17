@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+artifacts/
+out/
+
+# IDE / user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# Test output
+TestResults/
+*.trx
+coverage*.xml
+coverage*.cobertura.xml
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

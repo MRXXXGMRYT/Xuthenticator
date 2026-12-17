@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Xuthenticator.Core/Xuthenticator.Core.csproj" />
+    <Project Path="src/Xuthenticator.App/Xuthenticator.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj" />
+  </Folder>
+</Solution>
