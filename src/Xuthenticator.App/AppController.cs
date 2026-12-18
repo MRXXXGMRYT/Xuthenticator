@@ -49,6 +49,7 @@ public sealed class AppController : IDisposable
     private readonly SettingsService _settingsService;
     private readonly bool _startMinimized;
     private readonly DispatcherTimer _tickTimer;
+    private PasswordFieldPromptService? _passwordPrompts;
     private PendingAction _pending = PendingAction.None;
     private DateTime _lastActivityUtc;
     private CursorPoint _lastCursor;
@@ -125,6 +126,7 @@ public sealed class AppController : IDisposable
         MainWindow = new MainWindow(this);
         Tray = new TrayService(this);
         Tray.UpdateState();
+        _passwordPrompts = new PasswordFieldPromptService(this);
 
         InputManager.Current.PreProcessInput += OnPreProcessInput;
         _inputHooked = true;
@@ -176,6 +178,9 @@ public sealed class AppController : IDisposable
 
         Theme.ThemeChanged -= OnThemeChanged;
         Clipboard.SecretCleared -= OnClipboardSecretCleared;
+        var passwordPrompts = _passwordPrompts;
+        _passwordPrompts = null;
+        passwordPrompts?.Dispose();
         Tray?.Dispose();
         Tray = null;
         Theme.Dispose();
@@ -275,6 +280,9 @@ public sealed class AppController : IDisposable
 
         IsQuitting = true;
         App.Diag("Quit called\n" + Environment.StackTrace);
+        var passwordPrompts = _passwordPrompts;
+        _passwordPrompts = null;
+        passwordPrompts?.Dispose();
         CloseSecondaryWindows();
         _tickTimer.Stop();
         Shell.Stop();
@@ -452,6 +460,7 @@ public sealed class AppController : IDisposable
         Shell.Reload();
         Shell.Navigate(ShellViewModel.PageAuth);
         SetView(ViewKind.Shell);
+        _passwordPrompts?.Refresh();
         return true;
     }
 
@@ -490,6 +499,7 @@ public sealed class AppController : IDisposable
         Shell.Reload();
         Shell.Navigate(ShellViewModel.PageAuth);
         SetView(ViewKind.Shell);
+        _passwordPrompts?.Refresh();
         ExecutePendingAction();
         return true;
     }
@@ -501,6 +511,7 @@ public sealed class AppController : IDisposable
             return;
         }
 
+        _passwordPrompts?.Deactivate();
         CloseSecondaryWindows();
         if (Vault.IsUnlocked)
         {
@@ -951,6 +962,38 @@ public sealed class AppController : IDisposable
     }
 
     public void SaveSettings() => _settingsService.Save(Settings);
+
+    // ------------------------------- Password-field prompts -------------------------------
+    /// <summary>Re-evaluates the OS-wide password prompt after unlock, settings changes or excluded-app edits.</summary>
+    public void RefreshPasswordPrompts() => _passwordPrompts?.Refresh();
+
+    /// <summary>Adds an app (process name or path) to the excluded list so its password fields never prompt.</summary>
+    public void ExcludePasswordPromptApp(string processName)
+    {
+        var name = SettingsService.NormalizePromptAppName(processName);
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        var list = Settings.IgnoredPromptApps;
+        if (list.Any(a => string.Equals(SettingsService.NormalizePromptAppName(a), name, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        if (list.Count >= SettingsService.MaxIgnoredPromptApps)
+        {
+            Toast($"You can exclude up to {SettingsService.MaxIgnoredPromptApps} apps. Remove one in Settings first.", ToastKind.Error);
+            return;
+        }
+
+        list.Add(name);
+        SaveSettings();
+        Shell.Settings.RefreshIgnoredPromptApps();
+        _passwordPrompts?.Refresh();
+        Toast($"Password prompts are off for {name}", ToastKind.Success);
+    }
 
     // ------------------------------- Clipboard / toasts -------------------------------
     public void CopySecret(string? text, string successMessage = "Copied to clipboard")

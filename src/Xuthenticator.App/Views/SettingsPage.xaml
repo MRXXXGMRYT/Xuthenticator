@@ -160,6 +160,80 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Password prompts -->
+                <Border Style="{StaticResource CardBorder}" Padding="18,16,18,16" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="PASSWORD PROMPTS" Style="{StaticResource SectionLabel}" Margin="2,0,0,4" />
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="2,0,14,0">
+                                <TextBlock Text="Offer saved passwords in other apps" Style="{StaticResource H3}" FontSize="14" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                           Text="When you click a password field in another window, show a small card with matching saved passwords. Off by default; only active while the vault is unlocked." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                      IsChecked="{Binding Settings.PasswordPromptsEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="PasswordPromptsToggle" AutomationProperties.Name="Offer saved passwords in other apps" />
+                        </Grid>
+
+                        <StackPanel Visibility="{Binding Settings.PasswordPromptsEnabled, Converter={StaticResource BoolToVis}}">
+                            <Border Style="{StaticResource InfoBanner}" Padding="12,10" Margin="0,14,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LucideIcon Kind="info" Width="15" Height="15" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" TextWrapping="Wrap" LineHeight="17"
+                                               Text="Uses Windows UI Automation to detect focused password fields and types the chosen password with simulated keystrokes. No keyboard or mouse hooks, no process injection, no screen reading and no clipboard use. Elevated windows, games and apps whose fields are not exposed to Windows UI Automation cannot be detected or filled." />
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="EXCLUDED APPS" Style="{StaticResource SectionLabel}" Margin="2,16,0,7" />
+
+                            <ScrollViewer MaxHeight="176" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                                          Visibility="{Binding Settings.HasIgnoredPromptApps, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding Settings.IgnoredPromptApps}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                    CornerRadius="10" Padding="10,4,4,4" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:LucideIcon Kind="app-window" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding}" FontSize="13" FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,0,8,0" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <Button Grid.Column="2" Style="{StaticResource LinkButton}" Height="28" Content="Remove" Tag="{Binding}"
+                                                            Click="RemoveIgnoredApp_Click"
+                                                            AutomationProperties.AutomationId="IgnoredPromptAppRemove"
+                                                            AutomationProperties.Name="{Binding StringFormat='Remove {0} from excluded apps'}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,0,2,2"
+                                       Visibility="{Binding Settings.HasIgnoredPromptApps, Converter={StaticResource InverseBoolToVis}}"
+                                       Text="No excluded apps. Use “Don't prompt in …” on the prompt, or remove an app here to allow prompts again." />
+
+                            <TextBlock Style="{StaticResource Muted}" Margin="2,9,2,0" TextWrapping="Wrap"
+                                       Text="Only excluded app names are stored, in settings.json. Nothing about the apps you use is logged or sent anywhere." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Startup & tray -->
                 <Border Style="{StaticResource CardBorder}" Padding="18,16,18,6" Margin="0,14,0,0">
                     <StackPanel>

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Xuthenticator.App.Services;
 using Xuthenticator.Core.Security;
 
@@ -34,6 +35,7 @@ public sealed class SettingsViewModel : ObservableObject
         _selectedAutoLock = AutoLockOptions.FirstOrDefault(o => o.Value == app.Settings.AutoLockMinutes) ?? AutoLockOptions[2];
         _selectedClearClipboard = ClearClipboardOptions.FirstOrDefault(o => o.Value == app.Settings.ClearClipboardSeconds) ?? ClearClipboardOptions[1];
         _launchAtLogin = SafeIsStartupEnabled();
+        RefreshIgnoredPromptApps();
     }
 
     public sealed record OptionItem(string Label, int Value)
@@ -47,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<OptionItem> ClearClipboardOptions { get; }
 
-    public string VersionText => "Version 1.0.0";
+    public string VersionText => "Version 1.1.0";
 
     public string DataDirectory => _app.Paths.DataDirectory;
 
@@ -248,14 +250,86 @@ public sealed class SettingsViewModel : ObservableObject
         _app.SaveSettings();
     }
 
+    // ------------------------------- Password prompts -------------------------------
+    public bool PasswordPromptsEnabled
+    {
+        get => _app.Settings.PasswordPromptsEnabled;
+        set
+        {
+            if (_app.Settings.PasswordPromptsEnabled == value)
+            {
+                return;
+            }
+
+            _app.Settings.PasswordPromptsEnabled = value;
+            _app.SaveSettings();
+            OnPropertyChanged();
+            _app.RefreshPasswordPrompts();
+            _app.Toast(value ? "Password prompts enabled" : "Password prompts disabled", ToastKind.Info);
+        }
+    }
+
+    public ObservableCollection<string> IgnoredPromptApps { get; } = [];
+
+    public bool HasIgnoredPromptApps => IgnoredPromptApps.Count > 0;
+
+    public void RefreshIgnoredPromptApps()
+    {
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in _app.Settings.IgnoredPromptApps)
+        {
+            var name = SettingsService.NormalizePromptAppName(raw);
+            if (name.Length > 0 && seen.Add(name))
+            {
+                names.Add(name);
+            }
+        }
+
+        names.Sort(StringComparer.Ordinal);
+        if (!IgnoredPromptApps.SequenceEqual(names, StringComparer.Ordinal))
+        {
+            IgnoredPromptApps.Clear();
+            foreach (var name in names)
+            {
+                IgnoredPromptApps.Add(name);
+            }
+        }
+
+        OnPropertyChanged(nameof(HasIgnoredPromptApps));
+    }
+
+    public void RemoveIgnoredPromptApp(string? appName)
+    {
+        var name = SettingsService.NormalizePromptAppName(appName);
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        var removed = _app.Settings.IgnoredPromptApps.RemoveAll(
+            a => string.Equals(SettingsService.NormalizePromptAppName(a), name, StringComparison.Ordinal)) > 0;
+        if (!removed)
+        {
+            return;
+        }
+
+        _app.SaveSettings();
+        RefreshIgnoredPromptApps();
+        _app.RefreshPasswordPrompts();
+        _app.Toast($"{name} can trigger password prompts again", ToastKind.Success);
+    }
+
     public void Refresh()
     {
         _launchAtLogin = SafeIsStartupEnabled();
         _selectedAutoLock = AutoLockOptions.FirstOrDefault(o => o.Value == _app.Settings.AutoLockMinutes) ?? AutoLockOptions[2];
         _selectedClearClipboard = ClearClipboardOptions.FirstOrDefault(o => o.Value == _app.Settings.ClearClipboardSeconds) ?? ClearClipboardOptions[1];
+        RefreshIgnoredPromptApps();
         OnPropertiesChanged(nameof(ThemeIsDark), nameof(ThemeIsLight), nameof(ThemeIsSystem), nameof(LaunchAtLogin),
             nameof(MinimizeToTray), nameof(SelectedAutoLock), nameof(SelectedClearClipboard), nameof(DataDirectory),
-            nameof(PasswordHintsEnabled), nameof(Hint1), nameof(Hint2), nameof(Hint3));
+            nameof(PasswordHintsEnabled), nameof(Hint1), nameof(Hint2), nameof(Hint3),
+            nameof(PasswordPromptsEnabled), nameof(HasIgnoredPromptApps));
     }
 
     private bool SafeIsStartupEnabled()

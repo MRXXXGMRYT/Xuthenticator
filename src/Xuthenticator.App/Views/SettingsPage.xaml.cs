@@ -19,6 +19,14 @@ public partial class SettingsPage : UserControl
 
     private void ChangePassword_Click(object sender, RoutedEventArgs e) => _app.OpenChangePassword();
 
+    private void RemoveIgnoredApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string appName })
+        {
+            _app.Shell.Settings.RemoveIgnoredPromptApp(appName);
+        }
+    }
+
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e) => _app.OpenFolder(_app.Paths.DataDirectory);
 
     private void OpenLucide_Click(object sender, RoutedEventArgs e) => _app.OpenUrl(LucideUrl);

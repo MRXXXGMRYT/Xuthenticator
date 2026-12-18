@@ -30,6 +30,18 @@ public sealed class AppSettings
     /// be displayed on the lock screen before the vault is unlocked. Never put the master password itself here.
     /// </summary>
     public List<string> PasswordHints { get; set; } = ["", "", ""];
+
+    /// <summary>
+    /// Offer saved passwords in a non-activating card when a password field in another app gains focus.
+    /// Off by default; only active while the vault is unlocked.
+    /// </summary>
+    public bool PasswordPromptsEnabled { get; set; }
+
+    /// <summary>
+    /// Normalized process names (lowercase, no path or .exe) that never trigger the password prompt.
+    /// Only app names the user explicitly excluded are stored here.
+    /// </summary>
+    public List<string> IgnoredPromptApps { get; set; } = [];
 }
 
 public sealed class SettingsService
@@ -39,6 +51,38 @@ public sealed class SettingsService
 
     public const int MaxPasswordHints = 3;
     public const int MaxPasswordHintLength = 32;
+    public const int MaxIgnoredPromptApps = 50;
+    public const int MaxIgnoredPromptAppLength = 64;
+
+    /// <summary>Trims an app/process name or path to a comparable lowercase process name without ".exe".</summary>
+    public static string NormalizePromptAppName(string? raw)
+    {
+        var value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var slash = Math.Max(value.LastIndexOf('\\'), value.LastIndexOf('/'));
+        if (slash >= 0 && slash < value.Length - 1)
+        {
+            value = value[(slash + 1)..];
+        }
+
+        value = value.Trim().ToLowerInvariant();
+        if (value.EndsWith(".exe", StringComparison.Ordinal))
+        {
+            value = value[..^4];
+        }
+
+        value = value.Trim();
+        if (value.Length > MaxIgnoredPromptAppLength)
+        {
+            value = value[..MaxIgnoredPromptAppLength].Trim();
+        }
+
+        return value;
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -120,6 +164,31 @@ public sealed class SettingsService
         }
 
         settings.PasswordHints = NormalizeHints(settings.PasswordHints);
+        settings.IgnoredPromptApps = NormalizePromptApps(settings.IgnoredPromptApps);
+    }
+
+    private static List<string> NormalizePromptApps(List<string>? apps)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (apps is not null)
+        {
+            foreach (var raw in apps)
+            {
+                if (result.Count >= MaxIgnoredPromptApps)
+                {
+                    break;
+                }
+
+                var name = NormalizePromptAppName(raw);
+                if (name.Length > 0 && seen.Add(name))
+                {
+                    result.Add(name);
+                }
+            }
+        }
+
+        return result;
     }
 
     private static List<string> NormalizeHints(List<string>? hints)
