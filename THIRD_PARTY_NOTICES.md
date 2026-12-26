@@ -9,6 +9,7 @@ the projects linked here.
 | Component | Version | License | Project |
 | --- | --- | --- | --- |
 | Konscious.Security.Cryptography.Argon2 | 1.3.1 | MIT | https://github.com/kmaragon/Konscious.Security.Cryptography |
+| PdfPig | 0.1.16 | Apache-2.0 | https://github.com/UglyToad/PdfPig |
 | QRCoder | 1.9.0 | MIT | https://github.com/codebude/QRCoder |
 | ZXing.Net | 0.16.11 | Apache-2.0 | https://github.com/micjahn/ZXing.Net |
 | ZXing.Net.Bindings.Windows.Compatibility | 0.16.17 | Apache-2.0 | https://github.com/micjahn/ZXing.Net |
@@ -90,8 +91,8 @@ THIS SOFTWARE.
 
 ### Apache License 2.0
 
-ZXing.Net and ZXing.Net.Bindings.Windows.Compatibility are licensed under the
-Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+PdfPig, ZXing.Net and ZXing.Net.Bindings.Windows.Compatibility are licensed under
+the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
 ### SIL Open Font License 1.1
 

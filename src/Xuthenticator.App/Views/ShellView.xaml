@@ -51,6 +51,36 @@
                         </Grid>
                     </RadioButton>
 
+                    <RadioButton x:Name="NavRecovery" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
+                                 IsChecked="{Binding IsRecoveryPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavRecovery" AutomationProperties.Name="Recovery">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="file-key" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Recovery" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding RecoveryCount}" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" />
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavBackupCodes" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
+                                 IsChecked="{Binding IsBackupCodesPage, Mode=TwoWay}"
+                                 AutomationProperties.AutomationId="NavBackupCodes" AutomationProperties.Name="Backup codes">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="ticket" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="Backup codes" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding BackupCodeCount}" Style="{StaticResource Muted}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,2,0" />
+                        </Grid>
+                    </RadioButton>
+
                     <RadioButton x:Name="NavTransfer" Style="{StaticResource NavRadio}" GroupName="ShellNav" Margin="0,0,0,4"
                                  IsChecked="{Binding IsTransferPage, Mode=TwoWay}"
                                  AutomationProperties.AutomationId="NavTransfer" AutomationProperties.Name="Import and Export">
@@ -105,6 +135,8 @@
         <Grid Grid.Column="1" Background="{DynamicResource BgBrush}">
             <ContentControl x:Name="AuthHost" Focusable="False" Visibility="{Binding IsAuthPage, Converter={StaticResource BoolToVis}}" />
             <ContentControl x:Name="PasswordsHost" Focusable="False" Visibility="{Binding IsPasswordsPage, Converter={StaticResource BoolToVis}}" />
+            <ContentControl x:Name="RecoveryHost" Focusable="False" Visibility="{Binding IsRecoveryPage, Converter={StaticResource BoolToVis}}" />
+            <ContentControl x:Name="BackupCodesHost" Focusable="False" Visibility="{Binding IsBackupCodesPage, Converter={StaticResource BoolToVis}}" />
             <ContentControl x:Name="TransferHost" Focusable="False" Visibility="{Binding IsTransferPage, Converter={StaticResource BoolToVis}}" />
             <ContentControl x:Name="SettingsHost" Focusable="False" Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" />
         </Grid>

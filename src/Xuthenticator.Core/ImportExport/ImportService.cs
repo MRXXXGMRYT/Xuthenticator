@@ -14,17 +14,23 @@ public sealed class ImportParseResult
 
     public List<PasswordEntry> Passwords { get; } = [];
 
+    public List<RecoveryEntry> Recovery { get; } = [];
+
+    public List<BackupCodeEntry> BackupCodes { get; } = [];
+
     public List<string> Errors { get; } = [];
 
     public List<string> Warnings { get; } = [];
 
-    public bool HasContent => Accounts.Count > 0 || Passwords.Count > 0;
+    public bool HasContent => Accounts.Count > 0 || Passwords.Count > 0 || Recovery.Count > 0 || BackupCodes.Count > 0;
 
     public void Merge(ImportParseResult other)
     {
         ArgumentNullException.ThrowIfNull(other);
         Accounts.AddRange(other.Accounts);
         Passwords.AddRange(other.Passwords);
+        Recovery.AddRange(other.Recovery);
+        BackupCodes.AddRange(other.BackupCodes);
         Errors.AddRange(other.Errors);
         Warnings.AddRange(other.Warnings);
     }
@@ -177,7 +183,7 @@ public static class ImportService
 
         if (result.Errors.Count == 0 && !result.HasContent)
         {
-            result.Errors.Add("No accounts or passwords were found in the JSON file.");
+            result.Errors.Add("No accounts, passwords, recovery entries or backup codes were found in the JSON file.");
         }
 
         return result;
@@ -207,6 +213,34 @@ public static class ImportService
             else
             {
                 result.Errors.Add("The password export does not include a passwords list.");
+            }
+
+            return;
+        }
+
+        if (string.Equals(format, ExportFormats.RecoveryJson, StringComparison.OrdinalIgnoreCase))
+        {
+            if (TryGetProperty(root, "recovery", out var recovery) && recovery.ValueKind == JsonValueKind.Array)
+            {
+                ParseRecoveryArray(recovery, result);
+            }
+            else
+            {
+                result.Errors.Add("The recovery export does not include a recovery list.");
+            }
+
+            return;
+        }
+
+        if (string.Equals(format, ExportFormats.BackupCodesJson, StringComparison.OrdinalIgnoreCase))
+        {
+            if (TryGetProperty(root, "backupCodes", out var backupCodes) && backupCodes.ValueKind == JsonValueKind.Array)
+            {
+                ParseBackupCodesArray(backupCodes, result);
+            }
+            else
+            {
+                result.Errors.Add("The backup codes export does not include a backup codes list.");
             }
 
             return;
@@ -352,6 +386,146 @@ public static class ImportService
         }
     }
 
+    private static void ParseRecoveryArray(JsonElement array, ImportParseResult result)
+    {
+        var index = 0;
+        foreach (var item in array.EnumerateArray())
+        {
+            index++;
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                result.Errors.Add($"Recovery {index}: expected an object.");
+                continue;
+            }
+
+            try
+            {
+                var name = GetString(item, "name") ?? string.Empty;
+                var account = GetString(item, "account") ?? string.Empty;
+                var icon = GetIcon(item, "icon");
+                var fileName = GetString(item, "fileName") ?? string.Empty;
+                var textContent = GetString(item, "textContent") ?? string.Empty;
+                var fileDataBase64 = GetString(item, "fileDataBase64");
+
+                byte[]? fileData = null;
+                if (!string.IsNullOrWhiteSpace(fileDataBase64))
+                {
+                    try
+                    {
+                        fileData = Convert.FromBase64String(fileDataBase64.Trim());
+                    }
+                    catch (FormatException)
+                    {
+                        result.Errors.Add($"Recovery {index}: fileDataBase64 is not valid base64.");
+                        continue;
+                    }
+
+                    if (fileData.Length == 0)
+                    {
+                        fileData = null;
+                    }
+                    else if (fileData.Length > RecoveryContentService.MaxFileBytes)
+                    {
+                        result.Errors.Add($"Recovery {index}: the file must be {RecoveryContentService.MaxFileSizeLabel} or smaller.");
+                        continue;
+                    }
+                }
+
+                var entry = new RecoveryEntry
+                {
+                    Name = name,
+                    Account = account,
+                    Icon = icon,
+                    FileName = fileName,
+                    FileData = fileData,
+                    TextContent = textContent,
+                };
+
+                RecoveryContentService.Normalize(entry);
+                if (!RecoveryContentService.TryValidate(entry, out var validationError))
+                {
+                    result.Errors.Add($"Recovery {index}: {validationError}");
+                    continue;
+                }
+
+                result.Recovery.Add(entry);
+            }
+            catch (FormatException ex)
+            {
+                result.Errors.Add($"Recovery {index}: {ex.Message}");
+            }
+        }
+    }
+
+    private static void ParseBackupCodesArray(JsonElement array, ImportParseResult result)
+    {
+        var index = 0;
+        foreach (var item in array.EnumerateArray())
+        {
+            index++;
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                result.Errors.Add($"Backup codes {index}: expected an object.");
+                continue;
+            }
+
+            try
+            {
+                var name = GetString(item, "name") ?? string.Empty;
+                var account = GetString(item, "account") ?? string.Empty;
+                var icon = GetIcon(item, "icon");
+                var sourceFileName = GetString(item, "sourceFileName") ?? string.Empty;
+
+                if (!TryGetProperty(item, "codes", out var codesElement) || codesElement.ValueKind != JsonValueKind.Array)
+                {
+                    result.Errors.Add($"Backup codes {index}: the entry does not include a codes list.");
+                    continue;
+                }
+
+                var codes = new List<string>();
+                var badCode = false;
+                foreach (var codeElement in codesElement.EnumerateArray())
+                {
+                    if (codeElement.ValueKind != JsonValueKind.String)
+                    {
+                        result.Errors.Add($"Backup codes {index}: every code must be a string.");
+                        badCode = true;
+                        break;
+                    }
+
+                    codes.Add(codeElement.GetString() ?? string.Empty);
+                }
+
+                if (badCode)
+                {
+                    continue;
+                }
+
+                var entry = new BackupCodeEntry
+                {
+                    Name = name,
+                    Account = account,
+                    Icon = icon,
+                    Codes = codes,
+                    SourceFileName = sourceFileName,
+                };
+
+                BackupCodeService.Normalize(entry);
+                if (!BackupCodeService.TryValidate(entry, out var validationError))
+                {
+                    result.Errors.Add($"Backup codes {index}: {validationError}");
+                    continue;
+                }
+
+                result.BackupCodes.Add(entry);
+            }
+            catch (FormatException ex)
+            {
+                result.Errors.Add($"Backup codes {index}: {ex.Message}");
+            }
+        }
+    }
+
     private static void ParsePayloadInto(string? payload, ImportParseResult result, string label)
     {
         if (string.IsNullOrWhiteSpace(payload))
@@ -408,6 +582,8 @@ public static class ImportService
 
             result.Accounts.AddRange(jsonResult.Accounts);
             result.Passwords.AddRange(jsonResult.Passwords);
+            result.Recovery.AddRange(jsonResult.Recovery);
+            result.BackupCodes.AddRange(jsonResult.BackupCodes);
             return;
         }
 
@@ -544,4 +720,64 @@ public static class DuplicateDetector
 
     public static bool HasPassword(IEnumerable<PasswordEntry> existing, PasswordEntry candidate) =>
         existing.Any(entry => AreSamePassword(entry, candidate));
+
+    /// <summary>Two recovery entries are duplicates when account, file name, text content and file bytes all match.</summary>
+    public static bool AreSameRecovery(RecoveryEntry left, RecoveryEntry right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        if (!string.Equals(left.Account.Trim(), right.Account.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var leftName = left.FileData is { Length: > 0 } ? RecoveryContentService.SanitizeFileName(left.FileName) : string.Empty;
+        var rightName = right.FileData is { Length: > 0 } ? RecoveryContentService.SanitizeFileName(right.FileName) : string.Empty;
+        if (!string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.Equals(
+                RecoveryContentService.NormalizeText(left.TextContent),
+                RecoveryContentService.NormalizeText(right.TextContent),
+                StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var leftBytes = left.FileData is { Length: > 0 } ? left.FileData : null;
+        var rightBytes = right.FileData is { Length: > 0 } ? right.FileData : null;
+        if (leftBytes is null || rightBytes is null)
+        {
+            return leftBytes is null && rightBytes is null;
+        }
+
+        return leftBytes.AsSpan().SequenceEqual(rightBytes);
+    }
+
+    /// <summary>Two backup-code entries are duplicates when the account and the set of remaining codes match.</summary>
+    public static bool AreSameBackupCodes(BackupCodeEntry left, BackupCodeEntry right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        if (!string.Equals(left.Account.Trim(), right.Account.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var leftCodes = new HashSet<string>(
+            (left.Codes ?? []).Select(code => (code ?? string.Empty).Trim()).Where(code => code.Length > 0),
+            StringComparer.Ordinal);
+        var rightCodes = new HashSet<string>(
+            (right.Codes ?? []).Select(code => (code ?? string.Empty).Trim()).Where(code => code.Length > 0),
+            StringComparer.Ordinal);
+        return leftCodes.SetEquals(rightCodes);
+    }
+
+    public static bool HasRecovery(IEnumerable<RecoveryEntry> existing, RecoveryEntry candidate) =>
+        existing.Any(entry => AreSameRecovery(entry, candidate));
+
+    public static bool HasBackupCodes(IEnumerable<BackupCodeEntry> existing, BackupCodeEntry candidate) =>
+        existing.Any(entry => AreSameBackupCodes(entry, candidate));
 }

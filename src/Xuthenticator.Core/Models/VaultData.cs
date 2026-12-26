@@ -10,4 +10,8 @@ public sealed class VaultData
     public List<AuthEntry> Authenticators { get; set; } = [];
 
     public List<PasswordEntry> Passwords { get; set; } = [];
+
+    public List<RecoveryEntry> RecoveryEntries { get; set; } = [];
+
+    public List<BackupCodeEntry> BackupCodes { get; set; } = [];
 }

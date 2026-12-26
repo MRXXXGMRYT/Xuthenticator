@@ -9,7 +9,7 @@ The real build (%LOCALAPPDATA%\Xuthenticator, Xuthenticator.exe) is never touche
 artifacts\test: a self-contained folder build, a single-file portable exe and a portable zip.
 
 .PARAMETER Version
-Optional informational version override (for example 1.2.0-test). Defaults to the version in the project file.
+Optional informational version override (for example 1.3.0-test). Defaults to the version in the project file.
 
 .PARAMETER Configuration
 Build configuration (default Release). TestBuild=true is always passed explicitly.
@@ -39,7 +39,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 if ($Version -and $Version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') {
-    throw "Version must look like Major.Minor.Patch or a prerelease such as 1.2.0-test. Got '$Version'."
+    throw "Version must look like Major.Minor.Patch or a prerelease such as 1.3.0-test. Got '$Version'."
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path

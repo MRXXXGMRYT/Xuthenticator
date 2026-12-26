@@ -7,7 +7,7 @@ Publishes a self-contained win-x64 build of the WPF app, packages it and (when I
 compiles installer\Xuthenticator.iss. Everything is written to artifacts\v<Version>\.
 
 .PARAMETER Version
-Numeric version in the form Major.Minor.Patch (default 1.2.0).
+Numeric version in the form Major.Minor.Patch (default 1.3.0).
 
 .PARAMETER IsccPath
 Optional explicit path to ISCC.exe (Inno Setup compiler). Auto-detected when omitted.
@@ -19,11 +19,11 @@ Build only the portable artifacts and checksums, skipping the Inno Setup install
 Skip running the core test suite before packaging.
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File build\build-release.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File build\build-release.ps1 -Version 1.3.0
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = "1.2.0",
+    [string]$Version = "1.3.0",
     [string]$Configuration = "Release",
     [string]$Runtime = "win-x64",
     [string]$OutputRoot = "",
@@ -36,7 +36,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must be numeric Major.Minor.Patch (for example 1.2.0). Got '$Version'."
+    throw "Version must be numeric Major.Minor.Patch (for example 1.3.0). Got '$Version'."
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path

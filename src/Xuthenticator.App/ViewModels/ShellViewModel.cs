@@ -12,6 +12,8 @@ public sealed class ShellViewModel : ObservableObject
 {
     public const string PageAuth = "auth";
     public const string PagePasswords = "passwords";
+    public const string PageRecovery = "recovery";
+    public const string PageBackupCodes = "backup-codes";
     public const string PageTransfer = "transfer";
     public const string PageSettings = "settings";
 
@@ -19,8 +21,12 @@ public sealed class ShellViewModel : ObservableObject
     private readonly DispatcherTimer _timer;
     private readonly List<AuthItemViewModel> _allAuth = [];
     private readonly List<PasswordItemViewModel> _allPasswords = [];
+    private readonly List<RecoveryItemViewModel> _allRecovery = [];
+    private readonly List<BackupCodeItemViewModel> _allBackupCodes = [];
     private string _authSearch = string.Empty;
     private string _passwordSearch = string.Empty;
+    private string _recoverySearch = string.Empty;
+    private string _backupCodeSearch = string.Empty;
     private string _authFilter = "all";
     private string _page = PageAuth;
     private bool _codesVisible;
@@ -31,8 +37,12 @@ public sealed class ShellViewModel : ObservableObject
         Settings = new SettingsViewModel(app);
         AuthItems = [];
         PasswordItems = [];
+        RecoveryItems = [];
+        BackupCodeItems = [];
         ExportAccounts = [];
         ExportPasswords = [];
+        ExportRecovery = [];
+        ExportBackupCodes = [];
 
         _timer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -43,15 +53,25 @@ public sealed class ShellViewModel : ObservableObject
         RaisePageFlags();
         RaiseAuthState();
         RaisePasswordState();
+        RaiseRecoveryState();
+        RaiseBackupCodeState();
     }
 
     public ObservableCollection<AuthItemViewModel> AuthItems { get; }
 
     public ObservableCollection<PasswordItemViewModel> PasswordItems { get; }
 
+    public ObservableCollection<RecoveryItemViewModel> RecoveryItems { get; }
+
+    public ObservableCollection<BackupCodeItemViewModel> BackupCodeItems { get; }
+
     public ObservableCollection<SelectableAccountViewModel> ExportAccounts { get; }
 
     public ObservableCollection<SelectablePasswordViewModel> ExportPasswords { get; }
+
+    public ObservableCollection<SelectableRecoveryViewModel> ExportRecovery { get; }
+
+    public ObservableCollection<SelectableBackupCodeViewModel> ExportBackupCodes { get; }
 
     public SettingsViewModel Settings { get; }
 
@@ -82,6 +102,30 @@ public sealed class ShellViewModel : ObservableObject
         }
     }
 
+    public bool IsRecoveryPage
+    {
+        get => _page == PageRecovery;
+        set
+        {
+            if (value)
+            {
+                Navigate(PageRecovery);
+            }
+        }
+    }
+
+    public bool IsBackupCodesPage
+    {
+        get => _page == PageBackupCodes;
+        set
+        {
+            if (value)
+            {
+                Navigate(PageBackupCodes);
+            }
+        }
+    }
+
     public bool IsTransferPage
     {
         get => _page == PageTransfer;
@@ -108,7 +152,7 @@ public sealed class ShellViewModel : ObservableObject
 
     public void Navigate(string page)
     {
-        if (page is not (PageAuth or PagePasswords or PageTransfer or PageSettings))
+        if (page is not (PageAuth or PagePasswords or PageRecovery or PageBackupCodes or PageTransfer or PageSettings))
         {
             page = PageAuth;
         }
@@ -142,7 +186,14 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     private void RaisePageFlags() =>
-        OnPropertiesChanged(nameof(ActivePage), nameof(IsAuthPage), nameof(IsPasswordsPage), nameof(IsTransferPage), nameof(IsSettingsPage));
+        OnPropertiesChanged(
+            nameof(ActivePage),
+            nameof(IsAuthPage),
+            nameof(IsPasswordsPage),
+            nameof(IsRecoveryPage),
+            nameof(IsBackupCodesPage),
+            nameof(IsTransferPage),
+            nameof(IsSettingsPage));
 
     // ------------------------------- Auth -------------------------------
     public string AuthSearch
@@ -211,13 +262,25 @@ public sealed class ShellViewModel : ObservableObject
 
     public int PasswordCount => _allPasswords.Count;
 
+    public int RecoveryCount => _allRecovery.Count;
+
+    public int BackupCodeCount => _allBackupCodes.Count;
+
     public bool HasAccounts => _allAuth.Count > 0;
 
     public bool HasPasswords => _allPasswords.Count > 0;
 
+    public bool HasRecoveryEntries => _allRecovery.Count > 0;
+
+    public bool HasBackupCodes => _allBackupCodes.Count > 0;
+
     public bool HasFilteredAuth => AuthItems.Count > 0;
 
     public bool HasFilteredPasswords => PasswordItems.Count > 0;
+
+    public bool HasFilteredRecovery => RecoveryItems.Count > 0;
+
+    public bool HasFilteredBackupCodes => BackupCodeItems.Count > 0;
 
     /// <summary>Auth cards can be dragged to reorder only when no search or code-type filter hides items and there are at least two.</summary>
     public bool CanReorderAuth => _authFilter == "all" && _authSearch.Trim().Length == 0 && _allAuth.Count > 1;
@@ -235,9 +298,21 @@ public sealed class ShellViewModel : ObservableObject
 
     public bool ShowPasswordsNoResults => _allPasswords.Count > 0 && PasswordItems.Count == 0;
 
+    public bool ShowRecoveryEmpty => _allRecovery.Count == 0;
+
+    public bool ShowRecoveryNoResults => _allRecovery.Count > 0 && RecoveryItems.Count == 0;
+
+    public bool ShowBackupCodesEmpty => _allBackupCodes.Count == 0;
+
+    public bool ShowBackupCodesNoResults => _allBackupCodes.Count > 0 && BackupCodeItems.Count == 0;
+
     public bool HasExportAccounts => ExportAccounts.Count > 0;
 
     public bool HasExportPasswords => ExportPasswords.Count > 0;
+
+    public bool HasExportRecovery => ExportRecovery.Count > 0;
+
+    public bool HasExportBackupCodes => ExportBackupCodes.Count > 0;
 
     // ------------------------------- Auth code visibility -------------------------------
     /// <summary>Global eye toggle for the Authenticator page. Codes start hidden after unlock.</summary>
@@ -338,6 +413,82 @@ public sealed class ShellViewModel : ObservableObject
     private void RaisePasswordState() =>
         OnPropertiesChanged(nameof(HasFilteredPasswords), nameof(ShowPasswordsEmpty), nameof(ShowPasswordsNoResults), nameof(CanReorderPasswords));
 
+    // ------------------------------- Recovery -------------------------------
+    public string RecoverySearch
+    {
+        get => _recoverySearch;
+        set
+        {
+            if (SetProperty(ref _recoverySearch, value ?? string.Empty))
+            {
+                ApplyRecoveryFilter();
+            }
+        }
+    }
+
+    private void ApplyRecoveryFilter()
+    {
+        var query = _recoverySearch.Trim();
+        RecoveryItems.Clear();
+        foreach (var item in _allRecovery)
+        {
+            if (query.Length > 0
+                && !Matches(item.Title, query)
+                && !Matches(item.Subtitle, query)
+                && !Matches(item.Entry.Account, query)
+                && !Matches(item.Entry.FileName, query)
+                && !Matches(item.Detail, query))
+            {
+                continue;
+            }
+
+            RecoveryItems.Add(item);
+        }
+
+        RaiseRecoveryState();
+    }
+
+    private void RaiseRecoveryState() =>
+        OnPropertiesChanged(nameof(HasFilteredRecovery), nameof(ShowRecoveryEmpty), nameof(ShowRecoveryNoResults));
+
+    // ------------------------------- Backup codes -------------------------------
+    public string BackupCodeSearch
+    {
+        get => _backupCodeSearch;
+        set
+        {
+            if (SetProperty(ref _backupCodeSearch, value ?? string.Empty))
+            {
+                ApplyBackupCodeFilter();
+            }
+        }
+    }
+
+    private void ApplyBackupCodeFilter()
+    {
+        var query = _backupCodeSearch.Trim();
+        BackupCodeItems.Clear();
+        foreach (var item in _allBackupCodes)
+        {
+            if (query.Length > 0
+                && !Matches(item.Title, query)
+                && !Matches(item.Subtitle, query)
+                && !Matches(item.Entry.Account, query)
+                && !Matches(item.Entry.SourceFileName, query)
+                && !item.Entry.Codes.Any(code => Matches(code, query)))
+            {
+                continue;
+            }
+
+            BackupCodeItems.Add(item);
+        }
+
+        RaiseBackupCodeState();
+    }
+
+    private void RaiseBackupCodeState() =>
+        OnPropertiesChanged(nameof(HasFilteredBackupCodes), nameof(ShowBackupCodesEmpty), nameof(ShowBackupCodesNoResults));
+
     private static bool Matches(string source, string query) =>
         source.Contains(query, StringComparison.OrdinalIgnoreCase);
 
@@ -348,8 +499,12 @@ public sealed class ShellViewModel : ObservableObject
         HideAllPasswordReveals();
         _allAuth.Clear();
         _allPasswords.Clear();
+        _allRecovery.Clear();
+        _allBackupCodes.Clear();
         AuthItems.Clear();
         PasswordItems.Clear();
+        RecoveryItems.Clear();
+        BackupCodeItems.Clear();
 
         var data = _app.Vault.Data;
         if (data is not null)
@@ -365,11 +520,31 @@ public sealed class ShellViewModel : ObservableObject
             {
                 _allPasswords.Add(new PasswordItemViewModel(entry));
             }
+
+            foreach (var entry in data.RecoveryEntries)
+            {
+                _allRecovery.Add(new RecoveryItemViewModel(entry));
+            }
+
+            foreach (var entry in data.BackupCodes)
+            {
+                _allBackupCodes.Add(new BackupCodeItemViewModel(entry));
+            }
         }
 
-        OnPropertiesChanged(nameof(AuthCount), nameof(PasswordCount), nameof(HasAccounts), nameof(HasPasswords));
+        OnPropertiesChanged(
+            nameof(AuthCount),
+            nameof(PasswordCount),
+            nameof(RecoveryCount),
+            nameof(BackupCodeCount),
+            nameof(HasAccounts),
+            nameof(HasPasswords),
+            nameof(HasRecoveryEntries),
+            nameof(HasBackupCodes));
         ApplyAuthFilter();
         ApplyPasswordFilter();
+        ApplyRecoveryFilter();
+        ApplyBackupCodeFilter();
         RebuildExportLists();
     }
 
@@ -380,16 +555,46 @@ public sealed class ShellViewModel : ObservableObject
         HideAllPasswordReveals();
         _allAuth.Clear();
         _allPasswords.Clear();
+        _allRecovery.Clear();
+        _allBackupCodes.Clear();
         AuthItems.Clear();
         PasswordItems.Clear();
+        RecoveryItems.Clear();
+        BackupCodeItems.Clear();
         ExportAccounts.Clear();
         ExportPasswords.Clear();
+        ExportRecovery.Clear();
+        ExportBackupCodes.Clear();
         _authSearch = string.Empty;
         _passwordSearch = string.Empty;
+        _recoverySearch = string.Empty;
+        _backupCodeSearch = string.Empty;
         _authFilter = "all";
-        OnPropertiesChanged(nameof(AuthSearch), nameof(PasswordSearch), nameof(AuthFilter), nameof(IsFilterAll), nameof(IsFilterTotp), nameof(IsFilterHotp), nameof(AuthCount), nameof(PasswordCount), nameof(HasAccounts), nameof(HasPasswords), nameof(HasExportAccounts), nameof(HasExportPasswords));
+        OnPropertiesChanged(
+            nameof(AuthSearch),
+            nameof(PasswordSearch),
+            nameof(RecoverySearch),
+            nameof(BackupCodeSearch),
+            nameof(AuthFilter),
+            nameof(IsFilterAll),
+            nameof(IsFilterTotp),
+            nameof(IsFilterHotp),
+            nameof(AuthCount),
+            nameof(PasswordCount),
+            nameof(RecoveryCount),
+            nameof(BackupCodeCount),
+            nameof(HasAccounts),
+            nameof(HasPasswords),
+            nameof(HasRecoveryEntries),
+            nameof(HasBackupCodes),
+            nameof(HasExportAccounts),
+            nameof(HasExportPasswords),
+            nameof(HasExportRecovery),
+            nameof(HasExportBackupCodes));
         RaiseAuthState();
         RaisePasswordState();
+        RaiseRecoveryState();
+        RaiseBackupCodeState();
         _page = PageAuth;
         RaisePageFlags();
     }
@@ -406,6 +611,8 @@ public sealed class ShellViewModel : ObservableObject
     {
         ExportAccounts.Clear();
         ExportPasswords.Clear();
+        ExportRecovery.Clear();
+        ExportBackupCodes.Clear();
         var data = _app.Vault.Data;
         if (data is not null)
         {
@@ -418,9 +625,23 @@ public sealed class ShellViewModel : ObservableObject
             {
                 ExportPasswords.Add(new SelectablePasswordViewModel(entry));
             }
+
+            foreach (var entry in data.RecoveryEntries)
+            {
+                ExportRecovery.Add(new SelectableRecoveryViewModel(entry));
+            }
+
+            foreach (var entry in data.BackupCodes)
+            {
+                ExportBackupCodes.Add(new SelectableBackupCodeViewModel(entry));
+            }
         }
 
-        OnPropertiesChanged(nameof(HasExportAccounts), nameof(HasExportPasswords));
+        OnPropertiesChanged(
+            nameof(HasExportAccounts),
+            nameof(HasExportPasswords),
+            nameof(HasExportRecovery),
+            nameof(HasExportBackupCodes));
     }
 
     // ------------------------------- Timer -------------------------------
@@ -442,15 +663,30 @@ public sealed class ShellViewModel : ObservableObject
         }
 
         var now = DateTimeOffset.UtcNow;
+        var utcNow = now.UtcDateTime;
         foreach (var item in _allAuth)
         {
             item.Refresh(now);
-            item.TickCopied(now.UtcDateTime);
+            item.TickCopied(utcNow);
         }
 
         foreach (var item in _allPasswords)
         {
-            item.TickCopied(now.UtcDateTime);
+            item.TickCopied(utcNow);
+        }
+
+        foreach (var item in _allRecovery)
+        {
+            item.TickCopied(utcNow);
+        }
+
+        foreach (var item in _allBackupCodes)
+        {
+            item.TickCopied(utcNow);
+            foreach (var row in item.Rows)
+            {
+                row.TickCopied(utcNow);
+            }
         }
     }
 

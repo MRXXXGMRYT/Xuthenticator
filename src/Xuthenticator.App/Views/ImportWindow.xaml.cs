@@ -22,7 +22,7 @@ namespace Xuthenticator.App.Views;
 /// </summary>
 public partial class ImportWindow : Window
 {
-    private const long MaxFileBytes = 25L * 1024 * 1024;
+    private const long MaxFileBytes = 40L * 1024 * 1024;
     private const int MaxListedIssues = 6;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -54,13 +54,13 @@ public partial class ImportWindow : Window
             WindowTitleText.Text = "Restore from backup";
             TitleIcon.Kind = "file-lock";
             InputHeading.Text = "Restore an encrypted backup";
-            InputSubheading.Text = "Choose the .xbackup file you want to restore. You'll enter the backup password next, and its accounts and passwords are added to this vault after you review them.";
+            InputSubheading.Text = "Choose the .xbackup file you want to restore. You'll enter the backup password next, and its accounts, passwords, recovery entries and backup codes are added to this vault after you review them.";
             StandardInput.Visibility = Visibility.Collapsed;
             BackupInput.Visibility = Visibility.Visible;
         }
         else
         {
-            InputSubheading.Text = "Bring in accounts from QR codes, otpauth links, Google Authenticator migration codes, image URLs or Xuthenticator exports. Nothing is added until you review the list.";
+            InputSubheading.Text = "Bring in accounts, passwords, recovery entries and backup codes from QR codes, otpauth links, Google Authenticator migration codes, image URLs or Xuthenticator exports. Nothing is added until you review the list.";
         }
 
         Loaded += (_, _) => FocusInput();
@@ -280,7 +280,7 @@ public partial class ImportWindow : Window
                         var info = new FileInfo(file);
                         if (info.Length > MaxFileBytes)
                         {
-                            combined.Errors.Add($"{label} · the file is larger than 25 MB and was skipped.");
+                            combined.Errors.Add($"{label} · the file is larger than 40 MB and was skipped.");
                             continue;
                         }
 
@@ -374,6 +374,8 @@ public partial class ImportWindow : Window
         var result = new ImportParseResult();
         result.Accounts.AddRange(parsed.Accounts);
         result.Passwords.AddRange(parsed.Passwords);
+        result.Recovery.AddRange(parsed.Recovery);
+        result.BackupCodes.AddRange(parsed.BackupCodes);
         foreach (var error in parsed.Errors)
         {
             result.Errors.Add($"{label} · {error}");
@@ -457,9 +459,11 @@ public partial class ImportWindow : Window
         var parsed = new ImportParseResult();
         parsed.Accounts.AddRange(restored.Authenticators);
         parsed.Passwords.AddRange(restored.Passwords);
+        parsed.Recovery.AddRange(restored.RecoveryEntries);
+        parsed.BackupCodes.AddRange(restored.BackupCodes);
         if (!parsed.HasContent)
         {
-            parsed.Errors.Add("The backup does not contain any accounts or passwords.");
+            parsed.Errors.Add("The backup does not contain any accounts, passwords, recovery entries or backup codes.");
         }
 
         return parsed;
@@ -588,7 +592,7 @@ public partial class ImportWindow : Window
         {
             ShowInputError(result.Errors.Count > 0
                 ? JoinIssues(result.Errors)
-                : "No accounts or passwords were found in that data.");
+                : "No accounts, passwords, recovery entries or backup codes were found in that data.");
             FocusInput();
             return;
         }
@@ -596,7 +600,7 @@ public partial class ImportWindow : Window
         ShowReview(result);
     }
 
-    private static string BuildReviewSubtitle(int accounts, int passwords)
+    private static string BuildReviewSubtitle(int accounts, int passwords, int recovery, int backupCodes)
     {
         var parts = new List<string>();
         if (accounts > 0)
@@ -609,8 +613,26 @@ public partial class ImportWindow : Window
             parts.Add(passwords == 1 ? "1 password" : $"{passwords} passwords");
         }
 
-        return $"Found {string.Join(" and ", parts)}. Review the list and uncheck anything you don't want to add.";
+        if (recovery > 0)
+        {
+            parts.Add(recovery == 1 ? "1 recovery entry" : $"{recovery} recovery entries");
+        }
+
+        if (backupCodes > 0)
+        {
+            parts.Add(backupCodes == 1 ? "1 backup codes entry" : $"{backupCodes} backup codes entries");
+        }
+
+        return $"Found {JoinPhrases(parts)}. Review the list and uncheck anything you don't want to add.";
     }
+
+    private static string JoinPhrases(IReadOnlyList<string> parts) => parts.Count switch
+    {
+        0 => string.Empty,
+        1 => parts[0],
+        2 => $"{parts[0]} and {parts[1]}",
+        _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1],
+    };
 
     private static string BuildDuplicateMessage(int vaultDuplicates, int batchDuplicates)
     {
@@ -656,8 +678,12 @@ public partial class ImportWindow : Window
         var vault = _app.Vault.Data;
         var existingAccounts = vault?.Authenticators ?? new List<AuthEntry>();
         var existingPasswords = vault?.Passwords ?? new List<PasswordEntry>();
+        var existingRecovery = vault?.RecoveryEntries ?? new List<RecoveryEntry>();
+        var existingBackupCodes = vault?.BackupCodes ?? new List<BackupCodeEntry>();
         var seenAccounts = new List<AuthEntry>();
         var seenPasswords = new List<PasswordEntry>();
+        var seenRecovery = new List<RecoveryEntry>();
+        var seenBackupCodes = new List<BackupCodeEntry>();
 
         foreach (var account in result.Accounts)
         {
@@ -675,12 +701,28 @@ public partial class ImportWindow : Window
             _candidates.Add(ImportCandidate.ForPassword(password, alreadyInVault, duplicateInBatch));
         }
 
+        foreach (var recovery in result.Recovery)
+        {
+            var alreadyInVault = DuplicateDetector.HasRecovery(existingRecovery, recovery);
+            var duplicateInBatch = DuplicateDetector.HasRecovery(seenRecovery, recovery);
+            seenRecovery.Add(recovery);
+            _candidates.Add(ImportCandidate.ForRecovery(recovery, alreadyInVault, duplicateInBatch));
+        }
+
+        foreach (var backupCodes in result.BackupCodes)
+        {
+            var alreadyInVault = DuplicateDetector.HasBackupCodes(existingBackupCodes, backupCodes);
+            var duplicateInBatch = DuplicateDetector.HasBackupCodes(seenBackupCodes, backupCodes);
+            seenBackupCodes.Add(backupCodes);
+            _candidates.Add(ImportCandidate.ForBackupCodes(backupCodes, alreadyInVault, duplicateInBatch));
+        }
+
         foreach (var candidate in _candidates)
         {
             candidate.PropertyChanged += OnCandidatePropertyChanged;
         }
 
-        ReviewSubtitle.Text = BuildReviewSubtitle(result.Accounts.Count, result.Passwords.Count);
+        ReviewSubtitle.Text = BuildReviewSubtitle(result.Accounts.Count, result.Passwords.Count, result.Recovery.Count, result.BackupCodes.Count);
 
         ReviewErrorText.Text = result.Errors.Count > 0 ? JoinIssues(result.Errors) : string.Empty;
         ReviewErrorPanel.Visibility = result.Errors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -785,6 +827,8 @@ public partial class ImportWindow : Window
 
         var accounts = new List<AuthEntry>();
         var passwords = new List<PasswordEntry>();
+        var recovery = new List<RecoveryEntry>();
+        var backupCodes = new List<BackupCodeEntry>();
         foreach (var candidate in _candidates)
         {
             if (!candidate.IsSelected)
@@ -800,9 +844,17 @@ public partial class ImportWindow : Window
             {
                 passwords.Add(candidate.PasswordEntry);
             }
+            else if (candidate.Kind == ImportCandidateKind.Recovery && candidate.RecoveryEntry is not null)
+            {
+                recovery.Add(candidate.RecoveryEntry);
+            }
+            else if (candidate.Kind == ImportCandidateKind.BackupCodes && candidate.BackupCodeEntry is not null)
+            {
+                backupCodes.Add(candidate.BackupCodeEntry);
+            }
         }
 
-        if (accounts.Count == 0 && passwords.Count == 0)
+        if (accounts.Count == 0 && passwords.Count == 0 && recovery.Count == 0 && backupCodes.Count == 0)
         {
             ShowImportError("Select at least one item to import.");
             return;
@@ -812,7 +864,7 @@ public partial class ImportWindow : Window
         SetReviewBusy(true);
         try
         {
-            var (imported, error) = await _app.ImportAsync(accounts, passwords);
+            var (imported, error) = await _app.ImportAsync(accounts, passwords, recovery, backupCodes);
             if (imported == 0)
             {
                 ShowImportError(string.IsNullOrEmpty(error) ? "Nothing was imported." : error);

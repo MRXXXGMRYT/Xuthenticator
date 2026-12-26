@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using Xuthenticator.Core.Models;
 
 namespace Xuthenticator.App.Views;
@@ -7,10 +8,12 @@ public enum ImportCandidateKind
 {
     Account,
     Password,
+    Recovery,
+    BackupCodes,
 }
 
 /// <summary>
-/// One parsed item waiting for review in the import dialog. Passwords are never shown in clear text.
+/// One parsed item waiting for review in the import dialog. Passwords, recovery files and backup codes are never shown in clear text.
 /// </summary>
 public sealed class ImportCandidate : INotifyPropertyChanged
 {
@@ -27,6 +30,10 @@ public sealed class ImportCandidate : INotifyPropertyChanged
     public AuthEntry? AccountEntry { get; private init; }
 
     public PasswordEntry? PasswordEntry { get; private init; }
+
+    public RecoveryEntry? RecoveryEntry { get; private init; }
+
+    public BackupCodeEntry? BackupCodeEntry { get; private init; }
 
     public string Title { get; private init; } = string.Empty;
 
@@ -89,6 +96,48 @@ public sealed class ImportCandidate : INotifyPropertyChanged
             Subtitle = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account,
             Icon = entry.Icon,
             KindLabel = "PASSWORD",
+            AlreadyInVault = alreadyInVault,
+            IsDuplicateInBatch = duplicateInBatch,
+            IsSelected = !alreadyInVault && !duplicateInBatch,
+        };
+    }
+
+    public static ImportCandidate ForRecovery(RecoveryEntry entry, bool alreadyInVault, bool duplicateInBatch)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var kindText = "TEXT";
+        if (entry.HasFile)
+        {
+            var extension = Path.GetExtension(entry.FileName).TrimStart('.').ToUpperInvariant();
+            kindText = extension.Length > 0 && extension.Length <= 8 ? extension : "FILE";
+        }
+
+        return new ImportCandidate
+        {
+            Kind = ImportCandidateKind.Recovery,
+            RecoveryEntry = entry,
+            Title = entry.DisplayName,
+            Subtitle = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account,
+            Icon = entry.Icon,
+            KindLabel = "RECOVERY · " + kindText,
+            AlreadyInVault = alreadyInVault,
+            IsDuplicateInBatch = duplicateInBatch,
+            IsSelected = !alreadyInVault && !duplicateInBatch,
+        };
+    }
+
+    public static ImportCandidate ForBackupCodes(BackupCodeEntry entry, bool alreadyInVault, bool duplicateInBatch)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var count = entry.Codes?.Count ?? 0;
+        return new ImportCandidate
+        {
+            Kind = ImportCandidateKind.BackupCodes,
+            BackupCodeEntry = entry,
+            Title = entry.DisplayName,
+            Subtitle = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account,
+            Icon = entry.Icon,
+            KindLabel = $"BACKUP CODES · {count} {(count == 1 ? "code" : "codes")}",
             AlreadyInVault = alreadyInVault,
             IsDuplicateInBatch = duplicateInBatch,
             IsSelected = !alreadyInVault && !duplicateInBatch,

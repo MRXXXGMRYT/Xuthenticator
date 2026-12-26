@@ -12,6 +12,8 @@ public partial class TransferPage : UserControl
     private readonly AppController _app;
     private string _authResultFolder = string.Empty;
     private string _passwordResultFolder = string.Empty;
+    private string _recoveryResultFolder = string.Empty;
+    private string _backupCodesResultFolder = string.Empty;
     private string _backupFolder = string.Empty;
 
     public TransferPage(AppController app)
@@ -23,11 +25,19 @@ public partial class TransferPage : UserControl
 
     private void ShowTab(string tab)
     {
-        var auth = tab != "passwords";
-        AuthExportPanel.Visibility = auth ? Visibility.Visible : Visibility.Collapsed;
-        PasswordsExportPanel.Visibility = auth ? Visibility.Collapsed : Visibility.Visible;
-        AuthExportTab.IsChecked = auth;
-        PasswordsExportTab.IsChecked = !auth;
+        if (tab is not ("auth" or "passwords" or "recovery" or "backup-codes"))
+        {
+            tab = "auth";
+        }
+
+        AuthExportPanel.Visibility = tab == "auth" ? Visibility.Visible : Visibility.Collapsed;
+        PasswordsExportPanel.Visibility = tab == "passwords" ? Visibility.Visible : Visibility.Collapsed;
+        RecoveryExportPanel.Visibility = tab == "recovery" ? Visibility.Visible : Visibility.Collapsed;
+        BackupCodesExportPanel.Visibility = tab == "backup-codes" ? Visibility.Visible : Visibility.Collapsed;
+        AuthExportTab.IsChecked = tab == "auth";
+        PasswordsExportTab.IsChecked = tab == "passwords";
+        RecoveryExportTab.IsChecked = tab == "recovery";
+        BackupCodesExportTab.IsChecked = tab == "backup-codes";
     }
 
     private void ExportTab_Click(object sender, RoutedEventArgs e)
@@ -240,6 +250,142 @@ public partial class TransferPage : UserControl
         if (_passwordResultFolder.Length > 0)
         {
             _app.OpenFolder(_passwordResultFolder);
+        }
+    }
+
+    // ------------------------------- Recovery export -------------------------------
+    private void AddRecoveryFromExport_Click(object sender, RoutedEventArgs e) => _app.OpenRecoveryEditor(null);
+
+    private void SelectAllRecovery_Click(object sender, RoutedEventArgs e) => SetRecoverySelected(true);
+
+    private void ClearRecovery_Click(object sender, RoutedEventArgs e) => SetRecoverySelected(false);
+
+    private void SetRecoverySelected(bool selected)
+    {
+        foreach (var item in _app.Shell.ExportRecovery)
+        {
+            item.IsSelected = selected;
+        }
+    }
+
+    private List<RecoveryEntry> SelectedRecovery() =>
+        _app.Shell.ExportRecovery.Where(item => item.IsSelected).Select(item => item.Entry).ToList();
+
+    private void ExportRecovery_Click(object sender, RoutedEventArgs e)
+    {
+        var entries = SelectedRecovery();
+        if (entries.Count == 0)
+        {
+            _app.Toast("Select at least one recovery entry to export.", ToastKind.Info);
+            return;
+        }
+
+        var formats = RecoveryExportFormats.None;
+        if (RecoveryFmtJson.IsChecked == true)
+        {
+            formats |= RecoveryExportFormats.Json;
+        }
+
+        if (formats == RecoveryExportFormats.None)
+        {
+            _app.Toast("Select at least one export format.", ToastKind.Info);
+            return;
+        }
+
+        var parent = PickFolder("Choose where to save the recovery export");
+        if (parent is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var folder = ExportService.CreateExportFolder(parent, "Recovery");
+            var files = ExportService.ExportRecovery(folder, entries, formats);
+            _recoveryResultFolder = folder;
+            RecoveryResultText.Text = $"Exported {entries.Count} {(entries.Count == 1 ? "recovery entry" : "recovery entries")} · {files.Count} {(files.Count == 1 ? "file" : "files")} saved to {folder}";
+            RecoveryResultPanel.Visibility = Visibility.Visible;
+            _app.Toast(entries.Count == 1 ? "Exported 1 recovery entry" : $"Exported {entries.Count} recovery entries", ToastKind.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _app.Toast("The export could not be saved: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private void RecoveryOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recoveryResultFolder.Length > 0)
+        {
+            _app.OpenFolder(_recoveryResultFolder);
+        }
+    }
+
+    // ------------------------------- Backup codes export -------------------------------
+    private void AddBackupCodesFromExport_Click(object sender, RoutedEventArgs e) => _app.OpenBackupCodeEditor(null);
+
+    private void SelectAllBackupCodes_Click(object sender, RoutedEventArgs e) => SetBackupCodesSelected(true);
+
+    private void ClearBackupCodes_Click(object sender, RoutedEventArgs e) => SetBackupCodesSelected(false);
+
+    private void SetBackupCodesSelected(bool selected)
+    {
+        foreach (var item in _app.Shell.ExportBackupCodes)
+        {
+            item.IsSelected = selected;
+        }
+    }
+
+    private List<BackupCodeEntry> SelectedBackupCodes() =>
+        _app.Shell.ExportBackupCodes.Where(item => item.IsSelected).Select(item => item.Entry).ToList();
+
+    private void ExportBackupCodes_Click(object sender, RoutedEventArgs e)
+    {
+        var entries = SelectedBackupCodes();
+        if (entries.Count == 0)
+        {
+            _app.Toast("Select at least one backup codes entry to export.", ToastKind.Info);
+            return;
+        }
+
+        var formats = BackupCodeExportFormats.None;
+        if (BackupCodesFmtJson.IsChecked == true)
+        {
+            formats |= BackupCodeExportFormats.Json;
+        }
+
+        if (formats == BackupCodeExportFormats.None)
+        {
+            _app.Toast("Select at least one export format.", ToastKind.Info);
+            return;
+        }
+
+        var parent = PickFolder("Choose where to save the backup codes export");
+        if (parent is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var folder = ExportService.CreateExportFolder(parent, "BackupCodes");
+            var files = ExportService.ExportBackupCodes(folder, entries, formats);
+            _backupCodesResultFolder = folder;
+            BackupCodesResultText.Text = $"Exported {entries.Count} {(entries.Count == 1 ? "backup codes entry" : "backup codes entries")} · {files.Count} {(files.Count == 1 ? "file" : "files")} saved to {folder}";
+            BackupCodesResultPanel.Visibility = Visibility.Visible;
+            _app.Toast(entries.Count == 1 ? "Exported 1 backup codes entry" : $"Exported {entries.Count} backup codes entries", ToastKind.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _app.Toast("The export could not be saved: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private void BackupCodesOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_backupCodesResultFolder.Length > 0)
+        {
+            _app.OpenFolder(_backupCodesResultFolder);
         }
     }
 }

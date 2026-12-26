@@ -306,6 +306,8 @@ public static class VaultCrypto
 
             data.Authenticators ??= [];
             data.Passwords ??= [];
+            data.RecoveryEntries ??= [];
+            data.BackupCodes ??= [];
             return data;
         }
         finally

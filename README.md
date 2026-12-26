@@ -17,7 +17,7 @@
 
 ---
 
-**Xuthenticator** keeps your one-time codes and everyday passwords in a single encrypted vault that never leaves your PC. No account, no telemetry, no cloud sync, no subscriptions — just a fast native Windows app with a premium interface, a system tray companion and a proper installer.
+**Xuthenticator** keeps your one-time codes, everyday passwords, recovery files and backup codes in a single encrypted vault that never leaves your PC. No account, no telemetry, no cloud sync, no subscriptions — just a fast native Windows app with a premium interface, a system tray companion and a proper installer.
 
 > [!NOTE]
 > **OS-wide password-field prompts are optional and off by default.** When enabled in Settings and while the vault is unlocked, Xuthenticator can show a small non-activating card with matching saved passwords when you click a password field in another app or browser. It uses Windows UI Automation to detect the field and `SendInput` to type the password you choose — no keyboard or mouse hooks, no process injection, no screen reading and no clipboard use. It cannot detect or fill elevated windows, games/anti-cheat, or fields that apps do not expose to UI Automation; see [Password-field prompts](#password-field-prompts-optional) for the full behavior and limits.
@@ -41,6 +41,20 @@
 - **Drag to reorder** — grab the grip handle on the left of a password row and drop it between rows; the order is persisted in the encrypted vault and is available when no search is active.
 - Copy, reveal, edit, delete and search.
 
+### Recovery
+- Store recovery **files** (PDF, text, images, binary key files — any file type up to 16 MiB) or **recovery text** for an account, so the original file stays available inside the vault even after you delete the downloaded copy.
+- Each entry has a **Name**, **Account** and **Content**. Uploaded files keep their original file name and bytes; text is extracted when possible (PDF via PdfPig, plain text and Markdown with automatic encoding detection) so it can be copied.
+- **Get file** saves the original file in its original format and extension byte-for-byte (or a `.txt` file for manual text entries); **Copy** puts the extracted or typed text on the clipboard.
+- Edit, delete (with the 5-second confirmation) and search; manual or extracted text is limited to 2,000,000 characters.
+- Export and import recovery entries as `Xuthenticator-Recovery.json`, including the original file bytes.
+
+### Backup codes
+- Store one-time backup codes for an account by **uploading a file** (`.pdf`, `.txt`, `.md` and other text files) or **typing or pasting them manually** — one code per line.
+- Each entry has a **Name**, **Account** and **Codes**. Uploaded PDF and text files are scanned for code-like lines (bullets, numbering, `Code N:` prefixes, quotes, commas, semicolons, tabs and pipes are cleaned up, and prose is skipped) and shown for review before saving.
+- Copy a single code or **Copy remaining** to copy every unused code at once; remove a used code with its **×** button (saved immediately, no confirmation dialog) so the card always shows only codes that are still unused.
+- Edit, delete (with the 5-second confirmation) and search; up to 500 codes per entry (128 characters each, exact duplicates removed).
+- Export and import backup codes entries as `Xuthenticator-BackupCodes.json`.
+
 ### Password-field prompts (optional)
 Turn on **Settings → Password Prompts → Offer saved passwords in other apps** (off by default). While the vault is unlocked — or for 30 seconds after **Unlock for 30 seconds** in the tray menu — clicking a password field in another Windows app or browser shows a compact card next to the field with matching saved logins.
 
@@ -60,16 +74,17 @@ Turn on **Settings → Password Prompts → Offer saved passwords in other apps*
 ### Import & export
 - Paste `otpauth://` links, Google Authenticator migration links, `https://` QR image URLs or a Xuthenticator JSON export — one per line.
 - Import from QR image files, `.txt`, `.json` or encrypted `.xbackup` files, paste a QR image straight from the clipboard, or fetch a QR image from a URL.
-- **Review before adding:** every imported item is parsed locally, listed with its issuer/account/type, duplicates are flagged (`ALREADY IN VAULT` / `DUPLICATE`) and unchecked by default. Nothing is written until you press **Import selected**.
+- **Review before adding:** every imported item — account, password, recovery entry or backup codes entry — is parsed locally, listed with its type, duplicates are flagged (`ALREADY IN VAULT` / `DUPLICATE`) and unchecked by default. Nothing is written until you press **Import selected**.
 - Export authenticator accounts as **Google Authenticator migration QR codes** (PNG images, up to 10 accounts per code, plus a migration link list), a Xuthenticator JSON file, or a plain-text `otpauth://` list.
 - Export passwords as **CSV** or **JSON**, with a clear warning that these files are not encrypted.
-- Create and restore **encrypted backups** (`.xbackup`) protected by a separate backup password. Backups contain both accounts and passwords.
+- Export **recovery entries** and **backup codes** as re-importable JSON files, or add either kind directly from the Import & Export page.
+- Create and restore **encrypted backups** (`.xbackup`) protected by a separate backup password. Backups contain all accounts, passwords, recovery entries and backup codes.
 
 ### Security
 - **Everything is encrypted locally** with **Argon2id** (64 MiB memory, 3 iterations, 2 lanes, 16-byte salt) and **AES-256-GCM** (12-byte nonce, 16-byte authentication tag). The header (format, version, KDF parameters, salt) is bound as additional authenticated data.
 - Your master password is never stored. A wrong password or tampered vault cannot be decrypted.
 - **Optional master-password hints** (off by default): save up to three one-line hints (32 characters each) in Settings. The lock screen starts with no hints; each incorrect master password attempt reveals one more — one after the first wrong attempt, two after the second, all three after the third (or as many as you saved). Hints reset whenever the vault is unlocked. They are stored **unencrypted** in `settings.json` so they can be shown before the vault is unlocked — never put your master password, or an obvious part of it, in a hint.
-- **5-second delete confirmation:** deleting an authenticator or password asks *Are you sure? / This action can't be undone* with **No** as the default choice. **Yes** stays disabled while it counts down `5 → 4 → 3 → 2 → 1`, and only becomes clickable once the button reads **Yes**.
+- **5-second delete confirmation:** deleting an authenticator, password, recovery entry or backup codes entry asks *Are you sure? / This action can't be undone* with **No** as the default choice. **Yes** stays disabled while it counts down `5 → 4 → 3 → 2 → 1`, and only becomes clickable once the button reads **Yes**. Removing a single used backup code does not ask, and saves immediately.
 - **Auto-lock** after inactivity (default 5 minutes; configurable: Never, 1, 5, 15, 30 or 60 minutes), and immediately when Windows is locked, the session is disconnected, or the PC suspends.
 - **Clipboard auto-clear** (default 30 seconds): copied codes and passwords are wiped automatically, but only if the clipboard still contains the value Xuthenticator put there.
 - **Atomic saves** — every change is written to a temporary file and swapped in with `File.Replace`, keeping the previous encrypted vault as `vault.xvault.bak`. The backup is only used if the main vault is missing or structurally corrupt, never when password authentication fails.
@@ -149,7 +164,7 @@ The app is self-contained — you do not need to install .NET separately.
 **Verify a download** (PowerShell):
 
 ```powershell
-Get-FileHash .\Xuthenticator-Setup-1.2.0.exe -Algorithm SHA256
+Get-FileHash .\Xuthenticator-Setup-1.3.0.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -171,9 +186,10 @@ By default the vault lives in `%LOCALAPPDATA%\Xuthenticator`. `--data-dir <path>
 1. Launch Xuthenticator and choose a strong **master password**. It cannot be recovered — there is no backdoor and no password reset.
 2. Add authenticator accounts with **Add account** (issuer/account name, secret key, or import from a QR code / Google Authenticator).
 3. Optionally add logins on the **Passwords** page, or let the generator suggest one.
-4. Optionally turn on **Offer saved passwords in other apps** in Settings to get a prompt next to password fields in other windows while the vault is unlocked; exclude any app you do not want prompts in.
-5. Optionally turn on **Password hints** in Settings and save up to three short one-liners that the lock screen will reveal one at a time after wrong master-password attempts.
-6. Turn on **Launch at sign-in** in Settings if you want codes a click away from the tray after you log in to Windows.
+4. Optionally save recovery files or recovery text on the **Recovery** page, and one-time backup codes on the **Backup codes** page.
+5. Optionally turn on **Offer saved passwords in other apps** in Settings to get a prompt next to password fields in other windows while the vault is unlocked; exclude any app you do not want prompts in.
+6. Optionally turn on **Password hints** in Settings and save up to three short one-liners that the lock screen will reveal one at a time after wrong master-password attempts.
+7. Turn on **Launch at sign-in** in Settings if you want codes a click away from the tray after you log in to Windows.
 
 ## Vault data
 
@@ -181,7 +197,7 @@ Everything sensitive is stored in a single encrypted file:
 
 | File | Purpose |
 | --- | --- |
-| `%LOCALAPPDATA%\Xuthenticator\vault.xvault` | Encrypted vault (authenticator accounts + passwords). |
+| `%LOCALAPPDATA%\Xuthenticator\vault.xvault` | Encrypted vault (authenticator accounts, passwords, recovery entries and backup codes). |
 | `%LOCALAPPDATA%\Xuthenticator\vault.xvault.bak` | Previous encrypted vault snapshot for crash/corruption recovery. |
 | `%LOCALAPPDATA%\Xuthenticator\settings.json` | Preferences: theme, auto-lock minutes, clipboard seconds, tray behaviour, password-prompt on/off and excluded app names (normalized process names only), and — only if you enable them — up to three password hints stored **in plain text** so the lock screen can show them before unlocking. |
 
@@ -211,7 +227,7 @@ dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Re
 dotnet run --project src/Xuthenticator.App -c Release
 
 # Build portable + installer + checksums into artifacts\v<version>\
-powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.3.0
 
 # Build the isolated test flavor (XuthenticatorTest) into artifacts\test\
 powershell -ExecutionPolicy Bypass -File build/build-test.ps1
@@ -240,10 +256,10 @@ src/
     Security/                    VaultCrypto (Argon2id + AES-256-GCM), VaultService, PasswordGenerator
     Otp/                         TOTP/HOTP engine, Base32, otpauth URI + Google migration codecs, validation
     Qr/                          QR generation and decoding (QRCoder, ZXing.Net)
-    ImportExport/                Import service and export models (URIs, JSON, CSV, backups, QR images)
-    Models/                      AuthEntry, PasswordEntry, VaultData
+    ImportExport/                Import service and export models (URIs, JSON, CSV, recovery, backup codes, backups, QR images)
+    Models/                      AuthEntry, PasswordEntry, RecoveryEntry, BackupCodeEntry, VaultData
     Icons/                       IconValue format + IconCatalog built-in service logos (Simple Icons)
-    Services/                    QR image URL fetcher (the only optional network code), password-prompt matcher
+    Services/                    QR image URL fetcher (the only optional network code), recovery content extraction, backup code parsing, password-prompt matcher
   Xuthenticator.App/             WPF desktop app (net11.0-windows)
     Views/                       MainWindow, onboarding, lock, shell, pages, dialogs, icon picker and password prompt card
     ViewModels/                  Shell, settings and password-prompt row view models
@@ -268,10 +284,10 @@ docs/screenshots/                Screenshots used in this README
 dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Release
 ```
 
-The suite covers vault encryption/decryption, tamper detection, wrong-password handling, backup recovery rules, key derivation parameters, TOTP/HOTP generation against RFC test vectors, Base32, `otpauth://` parsing and formatting, Google Authenticator migration protobuf encoding/decoding (including the 10-account chunking limit), QR encoding, password generator policy, import parsing (paste, files, JSON, backups, QR images), duplicate detection, export contents, entry icon format/catalog validation and password-prompt matching/ranking.
+The suite covers vault encryption/decryption, tamper detection, wrong-password handling, backup recovery rules, key derivation parameters, TOTP/HOTP generation against RFC test vectors, Base32, `otpauth://` parsing and formatting, Google Authenticator migration protobuf encoding/decoding (including the 10-account chunking limit), QR encoding, password generator policy, import parsing (paste, files, JSON, backups, QR images), duplicate detection, export contents, recovery content extraction and storage, backup code parsing/validation/removal, recovery and backup code export/import, entry icon format/catalog validation and password-prompt matching/ranking.
 
 ## License
 
 [MIT](LICENSE) © Xuthenticator contributors.
 
-Third-party components (Lucide icons, Simple Icons logos, Inter and JetBrains Mono fonts, Konscious Argon2, QRCoder, ZXing.Net, .NET) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party components (Lucide icons, Simple Icons logos, Inter and JetBrains Mono fonts, Konscious Argon2, PdfPig, QRCoder, ZXing.Net, .NET) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

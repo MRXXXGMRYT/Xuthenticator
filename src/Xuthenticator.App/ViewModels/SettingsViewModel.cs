@@ -49,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<OptionItem> ClearClipboardOptions { get; }
 
-    public string VersionText => "Version 1.2.0";
+    public string VersionText => "Version 1.3.0";
 
     public string DataDirectory => _app.Paths.DataDirectory;
 

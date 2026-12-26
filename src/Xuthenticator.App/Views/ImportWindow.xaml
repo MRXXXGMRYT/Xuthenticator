@@ -54,7 +54,7 @@
             <!-- ============================== Input step ============================== -->
             <ScrollViewer x:Name="InputPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="22,2,22,22">
-                    <TextBlock x:Name="InputHeading" Text="Import accounts &amp; passwords" Style="{StaticResource H2}" FontSize="17" Margin="2,0,0,0" />
+                    <TextBlock x:Name="InputHeading" Text="Import accounts, passwords &amp; more" Style="{StaticResource H2}" FontSize="17" Margin="2,0,0,0" />
                     <TextBlock x:Name="InputSubheading" Style="{StaticResource BodySecondary}" FontSize="13.5" LineHeight="20" Margin="2,6,2,0" TextWrapping="Wrap" />
 
                     <!-- Standard import: drop zone, file picker, paste links -->
@@ -64,7 +64,7 @@
                                 <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
                                     <controls:LucideIcon Kind="images" Width="19" Height="19" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <TextBlock Text="Drop QR images, JSON exports or backups here" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                <TextBlock Text="Drop QR images, exports or backups here" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                                            HorizontalAlignment="Center" Margin="0,9,0,0" />
                                 <TextBlock Text="QR images, .json, .txt or .xbackup · everything is processed on this PC" Style="{StaticResource Caption}" HorizontalAlignment="Center"
                                            TextAlignment="Center" TextWrapping="Wrap" Margin="0,3,0,0" />
@@ -152,7 +152,7 @@
                                 </Grid.ColumnDefinitions>
                                 <controls:LucideIcon Kind="shield-check" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource BodySecondary}" FontSize="12.5" LineHeight="18" TextWrapping="Wrap"
-                                           Text="Restoring adds every account and password from the backup to your current vault. Nothing is overwritten and the backup file stays untouched. You will need the backup password you chose when you created it." />
+                                           Text="Restoring adds every account, password, recovery entry and backup code from the backup to your current vault. Nothing is overwritten and the backup file stays untouched. You will need the backup password you chose when you created it." />
                             </Grid>
                         </Border>
                     </StackPanel>

@@ -8,6 +8,8 @@ public partial class ShellView : UserControl
     private readonly AppController _app;
     private readonly AuthPage _authPage;
     private readonly PasswordsPage _passwordsPage;
+    private readonly RecoveryPage _recoveryPage;
+    private readonly BackupCodesPage _backupCodesPage;
     private readonly TransferPage _transferPage;
     private readonly SettingsPage _settingsPage;
 
@@ -19,11 +21,15 @@ public partial class ShellView : UserControl
 
         _authPage = new AuthPage(app);
         _passwordsPage = new PasswordsPage(app);
+        _recoveryPage = new RecoveryPage(app);
+        _backupCodesPage = new BackupCodesPage(app);
         _transferPage = new TransferPage(app);
         _settingsPage = new SettingsPage(app);
 
         AuthHost.Content = _authPage;
         PasswordsHost.Content = _passwordsPage;
+        RecoveryHost.Content = _recoveryPage;
+        BackupCodesHost.Content = _backupCodesPage;
         TransferHost.Content = _transferPage;
         SettingsHost.Content = _settingsPage;
     }
@@ -45,6 +51,14 @@ public partial class ShellView : UserControl
         else if (_app.Shell.IsPasswordsPage)
         {
             _passwordsPage.FocusSearch();
+        }
+        else if (_app.Shell.IsRecoveryPage)
+        {
+            _recoveryPage.FocusSearch();
+        }
+        else if (_app.Shell.IsBackupCodesPage)
+        {
+            _backupCodesPage.FocusSearch();
         }
     }
 

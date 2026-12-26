@@ -7,6 +7,7 @@ using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Otp;
 using Xuthenticator.Core.Qr;
 using Xuthenticator.Core.Security;
+using Xuthenticator.Core.Services;
 
 namespace Xuthenticator.Core.ImportExport;
 
@@ -81,10 +82,77 @@ public sealed class PasswordExportItem
     public string Icon { get; set; } = string.Empty;
 }
 
+[Flags]
+public enum RecoveryExportFormats
+{
+    None = 0,
+    Json = 1,
+}
+
+[Flags]
+public enum BackupCodeExportFormats
+{
+    None = 0,
+    Json = 1,
+}
+
+public sealed class RecoveryExportFile
+{
+    public string Format { get; set; } = ExportFormats.RecoveryJson;
+
+    public int Version { get; set; } = 1;
+
+    public DateTimeOffset ExportedAtUtc { get; set; }
+
+    public List<RecoveryExportItem> Recovery { get; set; } = [];
+}
+
+public sealed class RecoveryExportItem
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Account { get; set; } = string.Empty;
+
+    public string Icon { get; set; } = string.Empty;
+
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Base64 of the original uploaded file bytes. Null/omitted for manual entries.</summary>
+    public string? FileDataBase64 { get; set; }
+
+    public string TextContent { get; set; } = string.Empty;
+}
+
+public sealed class BackupCodesExportFile
+{
+    public string Format { get; set; } = ExportFormats.BackupCodesJson;
+
+    public int Version { get; set; } = 1;
+
+    public DateTimeOffset ExportedAtUtc { get; set; }
+
+    public List<BackupCodesExportItem> BackupCodes { get; set; } = [];
+}
+
+public sealed class BackupCodesExportItem
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Account { get; set; } = string.Empty;
+
+    public string Icon { get; set; } = string.Empty;
+
+    public List<string> Codes { get; set; } = [];
+
+    public string SourceFileName { get; set; } = string.Empty;
+}
+
 public static class ExportFormats
 {
     public const string AuthJson = "xuthenticator-auth";
     public const string PasswordJson = "xuthenticator-passwords";
+    public const string RecoveryJson = "xuthenticator-recovery";
+    public const string BackupCodesJson = "xuthenticator-backup-codes";
 }
 
 /// <summary>
@@ -242,6 +310,90 @@ public static class ExportService
         return written;
     }
 
+    public static IReadOnlyList<string> ExportRecovery(string destinationFolder, IReadOnlyList<RecoveryEntry> entries,
+        RecoveryExportFormats formats, DateTimeOffset? now = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationFolder);
+        ArgumentNullException.ThrowIfNull(entries);
+        if (entries.Count == 0)
+        {
+            throw new ArgumentException("Select at least one recovery entry to export.", nameof(entries));
+        }
+
+        if (formats == RecoveryExportFormats.None)
+        {
+            throw new ArgumentException("Select at least one export format.", nameof(formats));
+        }
+
+        foreach (var entry in entries)
+        {
+            if (!RecoveryContentService.TryValidate(entry, out var error))
+            {
+                throw new ArgumentException($"'{entry.DisplayName}' is invalid: {error}", nameof(entries));
+            }
+        }
+
+        Directory.CreateDirectory(destinationFolder);
+        var timestamp = now ?? DateTimeOffset.UtcNow;
+        var written = new List<string>();
+
+        if (formats.HasFlag(RecoveryExportFormats.Json))
+        {
+            var file = new RecoveryExportFile
+            {
+                ExportedAtUtc = timestamp,
+                Recovery = entries.Select(ToDto).ToList(),
+            };
+            var path = Path.Combine(destinationFolder, "Xuthenticator-Recovery.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(file, JsonOptions) + Environment.NewLine, Utf8NoBom);
+            written.Add(path);
+        }
+
+        return written;
+    }
+
+    public static IReadOnlyList<string> ExportBackupCodes(string destinationFolder, IReadOnlyList<BackupCodeEntry> entries,
+        BackupCodeExportFormats formats, DateTimeOffset? now = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationFolder);
+        ArgumentNullException.ThrowIfNull(entries);
+        if (entries.Count == 0)
+        {
+            throw new ArgumentException("Select at least one backup codes entry to export.", nameof(entries));
+        }
+
+        if (formats == BackupCodeExportFormats.None)
+        {
+            throw new ArgumentException("Select at least one export format.", nameof(formats));
+        }
+
+        foreach (var entry in entries)
+        {
+            if (!BackupCodeService.TryValidate(entry, out var error))
+            {
+                throw new ArgumentException($"'{entry.DisplayName}' is invalid: {error}", nameof(entries));
+            }
+        }
+
+        Directory.CreateDirectory(destinationFolder);
+        var timestamp = now ?? DateTimeOffset.UtcNow;
+        var written = new List<string>();
+
+        if (formats.HasFlag(BackupCodeExportFormats.Json))
+        {
+            var file = new BackupCodesExportFile
+            {
+                ExportedAtUtc = timestamp,
+                BackupCodes = entries.Select(ToDto).ToList(),
+            };
+            var path = Path.Combine(destinationFolder, "Xuthenticator-BackupCodes.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(file, JsonOptions) + Environment.NewLine, Utf8NoBom);
+            written.Add(path);
+        }
+
+        return written;
+    }
+
     public static string EscapeCsv(string? value)
     {
         value ??= string.Empty;
@@ -264,5 +416,24 @@ public static class ExportService
         Digits = entry.Digits,
         Period = entry.Period,
         Counter = entry.Counter,
+    };
+
+    public static RecoveryExportItem ToDto(RecoveryEntry entry) => new()
+    {
+        Name = entry.Name,
+        Account = entry.Account,
+        Icon = IconValue.Normalize(entry.Icon),
+        FileName = entry.FileData is { Length: > 0 } ? RecoveryContentService.SanitizeFileName(entry.FileName) : string.Empty,
+        FileDataBase64 = entry.FileData is { Length: > 0 } ? Convert.ToBase64String(entry.FileData) : null,
+        TextContent = entry.TextContent,
+    };
+
+    public static BackupCodesExportItem ToDto(BackupCodeEntry entry) => new()
+    {
+        Name = entry.Name,
+        Account = entry.Account,
+        Icon = IconValue.Normalize(entry.Icon),
+        Codes = [.. entry.Codes],
+        SourceFileName = entry.SourceFileName,
     };
 }

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -1143,7 +1144,295 @@ public sealed class AppController : IDisposable
         return true;
     }
 
-    public async Task<(int Imported, string Error)> ImportAsync(IReadOnlyList<AuthEntry> accounts, IReadOnlyList<PasswordEntry> passwords)
+    // ------------------------------- Recovery -------------------------------
+    public async Task<bool> SaveRecoveryAsync(RecoveryEntry candidate, bool isNew)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            LastError = "The vault is locked.";
+            return false;
+        }
+
+        RecoveryContentService.Normalize(candidate);
+        if (!RecoveryContentService.TryValidate(candidate, out var validationError))
+        {
+            LastError = validationError;
+            return false;
+        }
+
+        var snapshot = data.RecoveryEntries.Select(r => r.Clone()).ToList();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            if (isNew)
+            {
+                candidate.Id = Guid.NewGuid();
+                candidate.CreatedUtc = now;
+                candidate.UpdatedUtc = now;
+                data.RecoveryEntries.Add(candidate);
+            }
+            else
+            {
+                var index = data.RecoveryEntries.FindIndex(r => r.Id == candidate.Id);
+                if (index < 0)
+                {
+                    LastError = "This recovery entry no longer exists.";
+                    return false;
+                }
+
+                candidate.CreatedUtc = data.RecoveryEntries[index].CreatedUtc;
+                candidate.UpdatedUtc = now;
+                data.RecoveryEntries[index] = candidate;
+            }
+
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.RecoveryEntries.Clear();
+            data.RecoveryEntries.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast(isNew ? "Recovery saved" : "Recovery updated", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<bool> DeleteRecoveryAsync(Guid id)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var snapshot = data.RecoveryEntries.Select(r => r.Clone()).ToList();
+        var removed = data.RecoveryEntries.RemoveAll(r => r.Id == id) > 0;
+        if (!removed)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.RecoveryEntries.Clear();
+            data.RecoveryEntries.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast("Recovery deleted", ToastKind.Success);
+        return true;
+    }
+
+    /// <summary>Saves the stored recovery file (or the manual text as a .txt file) to a location the user picks.</summary>
+    public void GetRecoveryFile(RecoveryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return;
+        }
+
+        var current = data.RecoveryEntries.FirstOrDefault(r => r.Id == entry.Id) ?? entry;
+        var fileName = RecoveryContentService.GetDownloadFileName(current);
+        var extension = Path.GetExtension(fileName);
+        var hasExtension = extension.Length > 1;
+        var save = new SaveFileDialog
+        {
+            Title = "Save recovery file",
+            FileName = fileName,
+            Filter = hasExtension
+                ? $"{extension.TrimStart('.').ToUpperInvariant()} file (*{extension})|*{extension}|All files (*.*)|*.*"
+                : "All files (*.*)|*.*",
+            DefaultExt = hasExtension ? extension.TrimStart('.') : string.Empty,
+            AddExtension = hasExtension,
+            OverwritePrompt = true,
+        };
+
+        var owner = GetDialogOwner();
+        var picked = owner is not null ? save.ShowDialog(owner) : save.ShowDialog();
+        if (picked != true || string.IsNullOrWhiteSpace(save.FileName))
+        {
+            return;
+        }
+
+        try
+        {
+            if (current.FileData is { Length: > 0 })
+            {
+                File.WriteAllBytes(save.FileName, current.FileData);
+            }
+            else
+            {
+                var text = RecoveryContentService.NormalizeText(current.TextContent);
+                File.WriteAllText(save.FileName, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            }
+
+            ResetActivity();
+            Toast("File saved", ToastKind.Success);
+        }
+        catch (Exception ex) when (IsStorageError(ex) || ex is ArgumentException or System.Security.SecurityException)
+        {
+            Toast("Could not save the file: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    // ------------------------------- Backup codes -------------------------------
+    public async Task<bool> SaveBackupCodesAsync(BackupCodeEntry candidate, bool isNew)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            LastError = "The vault is locked.";
+            return false;
+        }
+
+        BackupCodeService.Normalize(candidate);
+        if (!BackupCodeService.TryValidate(candidate, out var validationError))
+        {
+            LastError = validationError;
+            return false;
+        }
+
+        var snapshot = data.BackupCodes.Select(b => b.Clone()).ToList();
+        var now = DateTimeOffset.UtcNow;
+        try
+        {
+            if (isNew)
+            {
+                candidate.Id = Guid.NewGuid();
+                candidate.CreatedUtc = now;
+                candidate.UpdatedUtc = now;
+                data.BackupCodes.Add(candidate);
+            }
+            else
+            {
+                var index = data.BackupCodes.FindIndex(b => b.Id == candidate.Id);
+                if (index < 0)
+                {
+                    LastError = "This backup codes entry no longer exists.";
+                    return false;
+                }
+
+                candidate.CreatedUtc = data.BackupCodes[index].CreatedUtc;
+                candidate.UpdatedUtc = now;
+                data.BackupCodes[index] = candidate;
+            }
+
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.BackupCodes.Clear();
+            data.BackupCodes.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast(isNew ? "Backup codes saved" : "Backup codes updated", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<bool> DeleteBackupCodesAsync(Guid id)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var snapshot = data.BackupCodes.Select(b => b.Clone()).ToList();
+        var removed = data.BackupCodes.RemoveAll(b => b.Id == id) > 0;
+        if (!removed)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            data.BackupCodes.Clear();
+            data.BackupCodes.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast("Backup codes deleted", ToastKind.Success);
+        return true;
+    }
+
+    /// <summary>Removes one used backup code from an entry and saves immediately. No confirmation dialog.</summary>
+    public async Task<bool> RemoveBackupCodeAsync(Guid entryId, string code)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            LastError = "The vault is locked.";
+            return false;
+        }
+
+        var entry = data.BackupCodes.FirstOrDefault(b => b.Id == entryId);
+        if (entry is null || string.IsNullOrEmpty(code))
+        {
+            return false;
+        }
+
+        var snapshot = new List<string>(entry.Codes);
+        var previousUpdated = entry.UpdatedUtc;
+        if (!entry.Codes.Remove(code))
+        {
+            return false;
+        }
+
+        entry.UpdatedUtc = DateTimeOffset.UtcNow;
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            entry.Codes.Clear();
+            entry.Codes.AddRange(snapshot);
+            entry.UpdatedUtc = previousUpdated;
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        Toast("Backup code removed", ToastKind.Success);
+        return true;
+    }
+
+    public async Task<(int Imported, string Error)> ImportAsync(IReadOnlyList<AuthEntry> accounts, IReadOnlyList<PasswordEntry> passwords,
+        IReadOnlyList<RecoveryEntry> recovery, IReadOnlyList<BackupCodeEntry> backupCodes)
     {
         var data = Vault.Data;
         if (data is null)
@@ -1153,6 +1442,8 @@ public sealed class AppController : IDisposable
 
         var accountsSnapshot = data.Authenticators.Select(a => a.Clone()).ToList();
         var passwordsSnapshot = data.Passwords.Select(p => p.Clone()).ToList();
+        var recoverySnapshot = data.RecoveryEntries.Select(r => r.Clone()).ToList();
+        var backupCodesSnapshot = data.BackupCodes.Select(b => b.Clone()).ToList();
         var added = 0;
         try
         {
@@ -1189,6 +1480,42 @@ public sealed class AppController : IDisposable
                 added++;
             }
 
+            foreach (var source in recovery)
+            {
+                var entry = source.Clone(newId: true);
+                RecoveryContentService.Normalize(entry);
+                if (!RecoveryContentService.TryValidate(entry, out var error))
+                {
+                    throw new ArgumentException("Recovery: " + error);
+                }
+
+                entry.CreatedUtc = now;
+                entry.UpdatedUtc = now;
+                data.RecoveryEntries.Add(entry);
+                added++;
+            }
+
+            foreach (var source in backupCodes)
+            {
+                var entry = source.Clone(newId: true);
+                BackupCodeService.Normalize(entry);
+                if (entry.Codes.Count == 0)
+                {
+                    // A set with no remaining codes cannot be saved; skip it like empty passwords.
+                    continue;
+                }
+
+                if (!BackupCodeService.TryValidate(entry, out var error))
+                {
+                    throw new ArgumentException("Backup codes: " + error);
+                }
+
+                entry.CreatedUtc = now;
+                entry.UpdatedUtc = now;
+                data.BackupCodes.Add(entry);
+                added++;
+            }
+
             if (added == 0)
             {
                 return (0, "Select at least one item to import.");
@@ -1202,6 +1529,10 @@ public sealed class AppController : IDisposable
             data.Authenticators.AddRange(accountsSnapshot);
             data.Passwords.Clear();
             data.Passwords.AddRange(passwordsSnapshot);
+            data.RecoveryEntries.Clear();
+            data.RecoveryEntries.AddRange(recoverySnapshot);
+            data.BackupCodes.Clear();
+            data.BackupCodes.AddRange(backupCodesSnapshot);
             return (0, "The import could not be saved: " + ex.Message);
         }
 
@@ -1285,6 +1616,10 @@ public sealed class AppController : IDisposable
 
     public void OpenPasswordEditor(PasswordEntry? existing) => ShowDialog(new PasswordEditorWindow(this, existing));
 
+    public void OpenRecoveryEditor(RecoveryEntry? existing) => ShowDialog(new RecoveryEditorWindow(this, existing));
+
+    public void OpenBackupCodeEditor(BackupCodeEntry? existing) => ShowDialog(new BackupCodeEditorWindow(this, existing));
+
     public void OpenQrWindow(AuthEntry entry) => ShowDialog(new QrWindow(this, entry));
 
     public void OpenImportWindow(bool backupMode = false) => ShowDialog(new ImportWindow(this, backupMode));
@@ -1306,6 +1641,24 @@ public sealed class AppController : IDisposable
         if (confirmed)
         {
             await DeletePasswordAsync(entry.Id);
+        }
+    }
+
+    public async Task ConfirmDeleteRecoveryAsync(RecoveryEntry entry)
+    {
+        var confirmed = DeleteConfirmWindow.Ask(GetDialogOwner(), "Delete recovery entry");
+        if (confirmed)
+        {
+            await DeleteRecoveryAsync(entry.Id);
+        }
+    }
+
+    public async Task ConfirmDeleteBackupCodesAsync(BackupCodeEntry entry)
+    {
+        var confirmed = DeleteConfirmWindow.Ask(GetDialogOwner(), "Delete backup codes");
+        if (confirmed)
+        {
+            await DeleteBackupCodesAsync(entry.Id);
         }
     }
 
@@ -1336,7 +1689,7 @@ public sealed class AppController : IDisposable
         var prompt = new PasswordPromptWindow(this, new PasswordPromptOptions
         {
             Title = "Encrypt backup",
-            Description = "Choose a password to encrypt this backup of all accounts and passwords. You will need it to restore the file, and it cannot be recovered.",
+            Description = "Choose a password to encrypt this backup of all accounts, passwords, recovery entries and backup codes. You will need it to restore the file, and it cannot be recovered.",
             FieldLabel = "Backup password",
             SubmitLabel = "Create backup",
             RequireConfirm = true,

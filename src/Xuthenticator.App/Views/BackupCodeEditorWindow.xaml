@@ -1,0 +1,135 @@
+<Window x:Class="Xuthenticator.App.Views.BackupCodeEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+        Title="Xuthenticator"
+        Width="630" SizeToContent="Height" MaxHeight="760"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        AutomationProperties.AutomationId="BackupCodeEditorWindow">
+    <Border Margin="28" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="18" Effect="{StaticResource CardShadow}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable title bar -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,44,0" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BrandGradientBrush}" VerticalAlignment="Center">
+                            <controls:LucideIcon Kind="ticket" Width="13" Height="13" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="TitleText" Text="Add backup codes" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="9,0,0,0" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="BackupCodeEditorTitle" />
+                    </StackPanel>
+                    <Button x:Name="CloseButton" Style="{StaticResource TitleBarCloseButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close" AutomationProperties.AutomationId="BackupCodeEditorClose">
+                        <controls:LucideIcon Kind="x" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="650">
+                <StackPanel Margin="22,2,22,22">
+                    <TextBlock x:Name="DescriptionText" Style="{StaticResource BodySecondary}" FontSize="13.5" LineHeight="20" Margin="2,0,2,0" TextWrapping="Wrap"
+                               Text="Add one-time backup codes for an account. Type or paste codes one per line, or upload a file and review the codes found in it." />
+
+                    <StackPanel x:Name="FormPanel">
+                        <!-- Icon -->
+                        <TextBlock Text="ICON" Style="{StaticResource SectionLabel}" Margin="2,18,0,8" />
+                        <Button x:Name="IconButton" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Height="46" Padding="8,0,14,0"
+                                Click="ChooseIcon_Click" AutomationProperties.AutomationId="BackupCodeIconButton" AutomationProperties.Name="Choose icon">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:EntryIcon x:Name="IconPreview" Width="32" Height="32" CornerRadius="9" VerticalAlignment="Center" />
+                                <TextBlock x:Name="IconLabel" Text="Default icon" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="13"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <controls:LucideIcon Kind="chevron-down" Width="15" Height="15" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                     Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Name + Account -->
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="1.2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="NAME (OPTIONAL)" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <TextBox x:Name="NameBox" Tag="e.g. GitHub" MaxLength="128"
+                                         AutomationProperties.AutomationId="BackupCodeEditorName" AutomationProperties.Name="Name" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="ACCOUNT (REQUIRED)" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
+                                <TextBox x:Name="AccountBox" Tag="e.g. you@example.com" MaxLength="256"
+                                         AutomationProperties.AutomationId="BackupCodeEditorAccount" AutomationProperties.Name="Account" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Codes -->
+                        <Grid Margin="0,18,0,8">
+                            <TextBlock Text="CODES (REQUIRED)" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="2,0,0,0" />
+                            <Button x:Name="UploadButton" Style="{StaticResource SecondaryButton}" Height="30" Padding="11,0" FontSize="12"
+                                    HorizontalAlignment="Right" Click="UploadFile_Click"
+                                    ToolTip="Read backup codes from a PDF or text file"
+                                    AutomationProperties.AutomationId="BackupCodeUploadButton" AutomationProperties.Name="Upload backup codes file">
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:LucideIcon Kind="file-up" Width="13" Height="13" />
+                                    <TextBlock Text="Upload file…" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <TextBox x:Name="CodesBox" Height="190" AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+                                 VerticalContentAlignment="Top" Padding="11,8" FontFamily="{StaticResource MonoFont}" FontSize="12.5" MaxLength="200000"
+                                 TextChanged="CodesBox_TextChanged"
+                                 AutomationProperties.AutomationId="BackupCodeEditorCodes" AutomationProperties.Name="Backup codes, one per line" />
+
+                        <Grid Margin="2,6,2,0">
+                            <TextBlock x:Name="CodesCountText" Style="{StaticResource Muted}" FontSize="12" Text="0 codes"
+                                       AutomationProperties.AutomationId="BackupCodeEditorCount" />
+                            <TextBlock x:Name="SourceText" Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Right"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="320" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="BackupCodeEditorSource" />
+                        </Grid>
+
+                        <TextBlock x:Name="ExtractStatusText" Style="{StaticResource Muted}" FontSize="12" Margin="2,6,2,0" TextWrapping="Wrap" Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="BackupCodeExtractStatus" />
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="2,6,2,0" TextWrapping="Wrap"
+                                   Text="One code per line. Blank lines and exact duplicates are skipped. Codes loaded from a file can be reviewed and edited before saving." />
+                    </StackPanel>
+
+                    <Border x:Name="ErrorPanel" Style="{StaticResource ErrorBanner}" Margin="0,16,0,0" Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                            <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="BackupCodeEditorError" />
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                        <Button x:Name="CancelButton" Style="{StaticResource SecondaryButton}" Content="Cancel" MinWidth="92"
+                                IsCancel="True" AutomationProperties.AutomationId="BackupCodeEditorCancel" />
+                        <Button x:Name="SaveButton" Style="{StaticResource PrimaryButton}" MinWidth="160" Margin="10,0,0,0" Click="Save_Click"
+                                IsDefault="True" AutomationProperties.AutomationId="BackupCodeEditorSave">
+                            <StackPanel Orientation="Horizontal">
+                                <controls:LucideIcon Kind="check" Width="16" Height="16" StrokeThickness="2.6" />
+                                <TextBlock x:Name="SaveButtonText" Text="Save backup codes" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</Window>
