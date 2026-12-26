@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Xuthenticator.App.Controls;
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Security;
 
@@ -14,6 +16,7 @@ public partial class PasswordEditorWindow : Window
     private readonly PasswordEntry? _existing;
     private readonly bool _isNew;
     private readonly DispatcherTimer _appliedTimer;
+    private string _icon = IconValue.Default;
     private bool _ready;
     private bool _busy;
     private bool _allowClose;
@@ -52,6 +55,8 @@ public partial class PasswordEditorWindow : Window
         AccountBox.TextChanged += (_, _) => HideError();
         PasswordBox.TextChanged += (_, _) => HideError();
 
+        _icon = IconValue.Normalize(existing?.Icon);
+        UpdateIconEditor();
         _ready = true;
         UpdateGenerator(autoFill: _isNew);
 
@@ -85,6 +90,28 @@ public partial class PasswordEditorWindow : Window
                 AccountBox.SelectAll();
             }
         }));
+    }
+
+    private void UpdateIconEditor()
+    {
+        IconPreview.Value = _icon;
+        IconLabel.Text = IconText.Describe(_icon);
+    }
+
+    private void ChooseIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var picker = new IconPickerWindow(_app, _icon);
+        if (picker.ShowDialog() == true)
+        {
+            _icon = IconValue.Normalize(picker.SelectedIcon);
+            UpdateIconEditor();
+            HideError();
+        }
     }
 
     // ------------------------------- Generator -------------------------------
@@ -275,6 +302,7 @@ public partial class PasswordEditorWindow : Window
         candidate.Name = name;
         candidate.Account = account;
         candidate.Password = password;
+        candidate.Icon = _icon;
 
         SetBusy(true);
         HideError();

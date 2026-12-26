@@ -1,3 +1,4 @@
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.Models;
 
 namespace Xuthenticator.Core.Otp;
@@ -101,6 +102,7 @@ public static class AuthEntryValidator
         entry.Name = (entry.Name ?? string.Empty).Trim();
         entry.Account = (entry.Account ?? string.Empty).Trim();
         entry.Secret = Base32.Normalize(entry.Secret);
+        entry.Icon = IconValue.Normalize(entry.Icon);
         if (entry.Kind == OtpKind.Totp)
         {
             entry.Counter = 0;

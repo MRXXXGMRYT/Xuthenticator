@@ -4,15 +4,11 @@ namespace Xuthenticator.App.Services;
 
 /// <summary>
 /// Resolves where the vault and non-secret preferences live.
-/// Defaults to %LOCALAPPDATA%\Xuthenticator. Overridable with --data-dir &lt;path&gt; or XUTHENTICATOR_DATA_DIR.
+/// Defaults to %LOCALAPPDATA%\{AppIdentity.DataDirectoryName} (Xuthenticator, or XuthenticatorTest for test builds).
+/// Overridable with --data-dir &lt;path&gt; or the flavor's data-dir environment variable.
 /// </summary>
 public sealed class AppPaths
 {
-    public const string MutexName = "Xuthenticator.SingleInstance";
-    public const string ActivateEventName = "Xuthenticator.Activate";
-    public const string ExitEventName = "Xuthenticator.Exit";
-    public const string DataDirEnvVar = "XUTHENTICATOR_DATA_DIR";
-
     private AppPaths(string dataDirectory)
     {
         DataDirectory = Path.GetFullPath(dataDirectory);
@@ -30,7 +26,7 @@ public sealed class AppPaths
             return new AppPaths(overrideDir);
         }
 
-        var envDir = Environment.GetEnvironmentVariable(DataDirEnvVar);
+        var envDir = Environment.GetEnvironmentVariable(AppIdentity.DataDirEnvVar);
         if (!string.IsNullOrWhiteSpace(envDir))
         {
             return new AppPaths(envDir);
@@ -42,7 +38,7 @@ public sealed class AppPaths
             localAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         }
 
-        return new AppPaths(Path.Combine(localAppData, "Xuthenticator"));
+        return new AppPaths(Path.Combine(localAppData, AppIdentity.DataDirectoryName));
     }
 
     public static bool HasFlag(string[] args, string flag) =>

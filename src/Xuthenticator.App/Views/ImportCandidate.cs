@@ -32,6 +32,8 @@ public sealed class ImportCandidate : INotifyPropertyChanged
 
     public string Subtitle { get; private init; } = string.Empty;
 
+    public string Icon { get; private init; } = string.Empty;
+
     public bool HasSubtitle => Subtitle.Length > 0;
 
     public string KindLabel { get; private init; } = string.Empty;
@@ -67,6 +69,7 @@ public sealed class ImportCandidate : INotifyPropertyChanged
             AccountEntry = entry,
             Title = title,
             Subtitle = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account,
+            Icon = entry.Icon,
             KindLabel = entry.Kind == OtpKind.Totp ? $"TOTP · {entry.Period}s" : "HOTP",
             AlreadyInVault = alreadyInVault,
             IsDuplicateInBatch = duplicateInBatch,
@@ -84,6 +87,7 @@ public sealed class ImportCandidate : INotifyPropertyChanged
             PasswordEntry = entry,
             Title = title,
             Subtitle = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account,
+            Icon = entry.Icon,
             KindLabel = "PASSWORD",
             AlreadyInVault = alreadyInVault,
             IsDuplicateInBatch = duplicateInBatch,

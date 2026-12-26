@@ -9,7 +9,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="{DynamicResource BgBrush}"
-        Icon="pack://application:,,,/Xuthenticator;component/Assets/app.ico"
+        Icon="pack://application:,,,/Assets/app.ico"
         FontFamily="{StaticResource UiFont}"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True"
@@ -33,7 +33,7 @@
                         <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BrandGradientBrush}">
                             <controls:LucideIcon Kind="shield-check" Width="15" Height="15" Foreground="#FFFFFF" StrokeThickness="2.3" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <TextBlock Text="Xuthenticator" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="9,0,0,0" />
+                        <TextBlock x:Name="TitleBarText" Text="Xuthenticator" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="9,0,0,0" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0">

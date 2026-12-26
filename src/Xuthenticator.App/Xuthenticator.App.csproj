@@ -13,10 +13,10 @@
     <RootNamespace>Xuthenticator.App</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.0</Version>
-    <FileVersion>1.1.0.0</FileVersion>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <InformationalVersion>1.1.0</InformationalVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <InformationalVersion>1.2.0</InformationalVersion>
     <Product>Xuthenticator</Product>
     <AssemblyTitle>Xuthenticator</AssemblyTitle>
     <Company>Xuthenticator</Company>
@@ -26,6 +26,21 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ForceDesignerDpiUnaware>false</ForceDesignerDpiUnaware>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!--
+    Test build flavor: TestBuild=true produces XuthenticatorTest.exe with its own data folder, mutex and startup entry.
+    When TestBuild is not specified, Debug builds default to the test flavor and Release builds default to the actual app.
+    -->
+  <PropertyGroup Condition="'$(TestBuild)' == ''">
+    <TestBuild>false</TestBuild>
+    <TestBuild Condition="'$(Configuration)' == 'Debug'">true</TestBuild>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TestBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);TEST_BUILD</DefineConstants>
+    <AssemblyName>XuthenticatorTest</AssemblyName>
+    <Product>Xuthenticator Test</Product>
+    <AssemblyTitle>Xuthenticator Test</AssemblyTitle>
   </PropertyGroup>
 
   <ItemGroup>

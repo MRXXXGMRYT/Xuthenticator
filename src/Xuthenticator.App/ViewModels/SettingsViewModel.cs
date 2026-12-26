@@ -49,7 +49,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<OptionItem> ClearClipboardOptions { get; }
 
-    public string VersionText => "Version 1.1.0";
+    public string VersionText => "Version 1.2.0";
 
     public string DataDirectory => _app.Paths.DataDirectory;
 
@@ -152,7 +152,7 @@ public sealed class SettingsViewModel : ObservableObject
                 _app.Startup.SetEnabled(value);
                 _launchAtLogin = _app.Startup.IsEnabled();
                 OnPropertyChanged();
-                _app.Toast(_launchAtLogin ? "Xuthenticator will start minimized at sign-in" : "Launch at sign-in disabled", ToastKind.Success);
+                _app.Toast(_launchAtLogin ? $"{AppIdentity.DisplayName} will start minimized at sign-in" : "Launch at sign-in disabled", ToastKind.Success);
             }
             catch (Exception ex)
             {
@@ -176,7 +176,7 @@ public sealed class SettingsViewModel : ObservableObject
             _app.Settings.MinimizeToTray = value;
             _app.SaveSettings();
             OnPropertyChanged();
-            _app.Toast(value ? "Closing the window will keep Xuthenticator in the tray" : "Closing the window will quit Xuthenticator", ToastKind.Info);
+            _app.Toast(value ? $"Closing the window will keep {AppIdentity.DisplayName} in the tray" : $"Closing the window will quit {AppIdentity.DisplayName}", ToastKind.Info);
         }
     }
 

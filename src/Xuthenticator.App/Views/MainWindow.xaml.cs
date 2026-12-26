@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Xuthenticator.App.Controls;
+using Xuthenticator.App.Services;
 
 namespace Xuthenticator.App.Views;
 
@@ -21,6 +22,8 @@ public partial class MainWindow : Window
     {
         _app = app;
         InitializeComponent();
+        Title = AppIdentity.DisplayName;
+        TitleBarText.Text = AppIdentity.DisplayName;
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2800) };
         _toastTimer.Tick += ToastTimer_Tick;

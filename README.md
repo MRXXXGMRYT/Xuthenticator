@@ -30,17 +30,19 @@
 - SHA-1, SHA-256 and SHA-512; 6 or 8 digits; 15, 30 or 60 second periods; HOTP counter with a one-click **Next code** action.
 - Editable entries with **Name** (optional), **Account** (required) and **Key** (required, Base32).
 - Live refresh ring, one-click copy (with clipboard auto-clear), search and All / TOTP / HOTP filters.
+- **Drag to reorder** — grab the grip handle on any account card and drop it on the insertion line to move it; the new order is saved inside the encrypted vault. Reordering is available when no search or filter is active.
 - Per-account **QR code** window with a copyable `otpauth://` setup link and PNG export.
-- Matching Lucide **shield-check** entry tiles across account cards, password rows, import review, export lists and QR windows.
+- **Entry icons** — every account card and password row shows an icon tile. Keep the default Lucide **user-round** mark, pick one of 60+ built-in service logos from Simple Icons, or upload your own image (converted to a compact PNG and stored inside the encrypted vault).
 
 ### Passwords
 - Store **Name** (optional), **Account** (required) and **Password** (required) for each login.
 - **Hidden by default** — every password is masked as `********` until you click the eye icon. Revealed values hide again when you switch pages or lock the vault.
 - Built-in **suggested password generator**: adjustable length, uppercase / lowercase / digits / symbols, exclude look-alikes, strength meter, regenerate and apply.
+- **Drag to reorder** — grab the grip handle on the left of a password row and drop it between rows; the order is persisted in the encrypted vault and is available when no search is active.
 - Copy, reveal, edit, delete and search.
 
 ### Password-field prompts (optional)
-Turn on **Settings → Password Prompts → Offer saved passwords in other apps** (off by default). While the vault is unlocked, clicking a password field in another Windows app or browser shows a compact card next to the field with matching saved logins.
+Turn on **Settings → Password Prompts → Offer saved passwords in other apps** (off by default). While the vault is unlocked — or for 30 seconds after **Unlock for 30 seconds** in the tray menu — clicking a password field in another Windows app or browser shows a compact card next to the field with matching saved logins.
 
 - **Non-activating card** — it never takes focus from the field, so typing still goes to the app you clicked. It sits below the focused field (above, or inside the monitor work area, when there is no room below) and hides as soon as focus leaves the field, the vault locks or the setting is turned off.
 - **Saved logins only, always masked** — rows show the saved name, account and `********`; the password itself is never placed in the prompt UI. Rows are ranked by matching entry names and accounts against the foreground window title, app/process name and field label (up to 8 entries; passwords are never used for matching). When nothing matches, saved logins are listed alphabetically so you can still pick one.
@@ -74,7 +76,8 @@ Turn on **Settings → Password Prompts → Offer saved passwords in other apps*
 - **Optional OS-wide password prompts** are strictly opt-in, off by default and active only while the vault is unlocked. They use Windows UI Automation, a non-activating card and `SendInput` only — no keyboard or mouse hooks, no process injection, no clipboard use, no screen reading and no keystroke logging. Only explicitly excluded app names are stored, in `settings.json`.
 - **Nothing leaves your computer.** There is no account system, no analytics, no update pings and no network traffic — the only outbound request Xuthenticator ever makes is fetching a QR image from a URL you explicitly paste.
 - Master password change re-encrypts the vault with a fresh key and salt (and rewrites the backup snapshot with the new password).
-- Vault data can only be unlocked inside the app; the tray quick actions wait behind the lock screen when the vault is locked.
+- Vault data unlocked from the tray waits behind the lock screen; the tray **Unlock for 30 seconds** action unlocks password-field prompts only, never the app window.
+- **Test build isolation:** a Debug build (or any build with `-p:TestBuild=true`) compiles as `XuthenticatorTest.exe`, uses `%LOCALAPPDATA%\XuthenticatorTest`, its own single-instance mutex/events and its own `XuthenticatorTest` startup value, so it can run side by side with the real app without touching the real vault.
 
 ### Tray, startup and desktop integration
 Right-click the tray icon for:
@@ -82,6 +85,7 @@ Right-click the tray icon for:
 | Tray item | Behaviour |
 | --- | --- |
 | **Open Xuthenticator** | Shows and focuses the main window. |
+| **Unlock for 30 seconds** | Asks for the master password, then enables password-field prompts for exactly 30 seconds without opening the app window. The tray tooltip counts down; when time expires the vault locks again silently. Disabled while the vault is unlocked or when password prompts are off (a tray notification points to Settings). Any other tray action or opening the app locks it immediately. |
 | **Add new... → Authenticator** | Opens *only* the add-authenticator window (the main window stays hidden). |
 | **Add new... → Password** | Opens *only* the add-password window (the main window stays hidden). |
 | **Get code** | Opens the app on the **Authenticator** tab only. |
@@ -93,7 +97,7 @@ Right-click the tray icon for:
 - Single instance: launching Xuthenticator again brings the existing hidden window back instead of starting a second copy.
 - The tray menu is custom-rendered to match the active theme — dark or light surface, rounded hover pills, high-contrast text and arrows — for both the main menu and the **Add new...** submenu, replacing Windows' default blue selection highlight.
 - Themes: **Dark**, **Light** and **System**. Dark is the default.
-- Icons come exclusively from **[Lucide](https://lucide.dev)**. **Inter** and **JetBrains Mono** fonts are bundled.
+- Interface icons come from **[Lucide](https://lucide.dev)**; the optional entry-logo catalog comes from **[Simple Icons](https://simpleicons.org)** (CC0 1.0). **Inter** and **JetBrains Mono** fonts are bundled.
 
 ## Screenshots
 
@@ -136,7 +140,7 @@ Grab the latest build from the [**Releases page**](https://github.com/MRXXXGMRYT
 
 The installer:
 - Installs into `%LOCALAPPDATA%\Programs\Xuthenticator` (you can choose another folder).
-- Creates **Desktop** and **Start Menu** shortcuts.
+- Creates **Desktop** shortcuts and top-level **Start Menu** shortcuts (`Xuthenticator` and `Uninstall Xuthenticator`), so the app appears directly in the Windows Start Menu app list and search.
 - Offers an optional **"Start Xuthenticator when I sign in to Windows"** task (equivalent to the *Launch at sign-in* switch in Settings).
 - Registers a standard uninstaller in **Apps & features**. Uninstalling keeps your encrypted vault in `%LOCALAPPDATA%\Xuthenticator` so you never lose codes or passwords; delete that folder manually if you want to remove everything.
 
@@ -145,7 +149,7 @@ The app is self-contained — you do not need to install .NET separately.
 **Verify a download** (PowerShell):
 
 ```powershell
-Get-FileHash .\Xuthenticator-Setup-1.1.0.exe -Algorithm SHA256
+Get-FileHash .\Xuthenticator-Setup-1.2.0.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -207,10 +211,25 @@ dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Re
 dotnet run --project src/Xuthenticator.App -c Release
 
 # Build portable + installer + checksums into artifacts\v<version>\
-powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.2.0
+
+# Build the isolated test flavor (XuthenticatorTest) into artifacts\test\
+powershell -ExecutionPolicy Bypass -File build/build-test.ps1
 ```
 
 The release script publishes a self-contained `win-x64` folder build, a single-file portable exe and a portable zip, compiles the Inno Setup installer if `ISCC.exe` is found (override the path with `-IsccPath`), and writes `SHA256SUMS.txt`. CI runs the build and tests on every push and pull request; pushing a `v*` tag runs the same steps on GitHub Actions and attaches the artifacts to a GitHub Release.
+
+**Test build vs. actual build:** the test flavor is fully isolated so you can keep both installed/running at once:
+
+| | Actual build | Test build |
+| --- | --- | --- |
+| Executable | `Xuthenticator.exe` | `XuthenticatorTest.exe` |
+| Default data folder | `%LOCALAPPDATA%\Xuthenticator` | `%LOCALAPPDATA%\XuthenticatorTest` |
+| Data-dir env override | `XUTHENTICATOR_DATA_DIR` | `XUTHENTICATOR_TEST_DATA_DIR` |
+| Launch-at-sign-in value | `HKCU\...\Run\Xuthenticator` | `HKCU\...\Run\XuthenticatorTest` |
+| Single-instance mutex | `Xuthenticator.SingleInstance` | `Xuthenticator.Test.SingleInstance` |
+
+`build\build-test.ps1` publishes the test flavor to `artifacts\test` as a folder build, a single-file portable exe and a portable zip. Debug builds default to the test flavor; Release builds default to the actual app. Pass `-p:TestBuild=true` to force the test flavor or `-p:TestBuild=false` to force the actual flavor.
 
 ## Project structure
 
@@ -223,20 +242,22 @@ src/
     Qr/                          QR generation and decoding (QRCoder, ZXing.Net)
     ImportExport/                Import service and export models (URIs, JSON, CSV, backups, QR images)
     Models/                      AuthEntry, PasswordEntry, VaultData
+    Icons/                       IconValue format + IconCatalog built-in service logos (Simple Icons)
     Services/                    QR image URL fetcher (the only optional network code), password-prompt matcher
   Xuthenticator.App/             WPF desktop app (net11.0-windows)
-    Views/                       MainWindow, onboarding, lock, shell, pages, dialogs and password prompt card
+    Views/                       MainWindow, onboarding, lock, shell, pages, dialogs, icon picker and password prompt card
     ViewModels/                  Shell, settings and password-prompt row view models
-    Controls/                    Lucide icon control + embedded icon geometry
+    Controls/                    Lucide icon control, EntryIcon tile renderer, insertion marker, embedded icon geometry
     Theme/                       Dark/Light resource dictionaries and control styles
-    Services/                    Tray, clipboard, startup, settings, theme, paths, export, password-field prompt, SendInput fill
+    Services/                    Tray, clipboard, startup, settings, theme, paths, export, icon image processing, password-field prompt, SendInput fill
     Assets/                      App icon and embedded Inter / JetBrains Mono fonts
 tests/
-  Xuthenticator.Core.Tests/      xUnit test suite (crypto, OTP, URIs, migration, import/export, prompt ranking)
+  Xuthenticator.Core.Tests/      xUnit test suite (crypto, OTP, URIs, migration, import/export, prompt ranking, icons)
 installer/
   Xuthenticator.iss              Inno Setup script
 build/
-  build-release.ps1              Reproducible release packaging script
+  build-release.ps1              Reproducible release packaging script (actual build)
+  build-test.ps1                 Isolated test-flavor packaging script (XuthenticatorTest)
 docs/screenshots/                Screenshots used in this README
 .github/workflows/               CI and release workflows
 ```
@@ -247,10 +268,10 @@ docs/screenshots/                Screenshots used in this README
 dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Release
 ```
 
-The suite covers vault encryption/decryption, tamper detection, wrong-password handling, backup recovery rules, key derivation parameters, TOTP/HOTP generation against RFC test vectors, Base32, `otpauth://` parsing and formatting, Google Authenticator migration protobuf encoding/decoding (including the 10-account chunking limit), QR encoding, password generator policy, import parsing (paste, files, JSON, backups, QR images), duplicate detection, export contents and password-prompt matching/ranking.
+The suite covers vault encryption/decryption, tamper detection, wrong-password handling, backup recovery rules, key derivation parameters, TOTP/HOTP generation against RFC test vectors, Base32, `otpauth://` parsing and formatting, Google Authenticator migration protobuf encoding/decoding (including the 10-account chunking limit), QR encoding, password generator policy, import parsing (paste, files, JSON, backups, QR images), duplicate detection, export contents, entry icon format/catalog validation and password-prompt matching/ranking.
 
 ## License
 
 [MIT](LICENSE) © Xuthenticator contributors.
 
-Third-party components (Lucide icons, Inter and JetBrains Mono fonts, Konscious Argon2, QRCoder, ZXing.Net, .NET) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Third-party components (Lucide icons, Simple Icons logos, Inter and JetBrains Mono fonts, Konscious Argon2, QRCoder, ZXing.Net, .NET) are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

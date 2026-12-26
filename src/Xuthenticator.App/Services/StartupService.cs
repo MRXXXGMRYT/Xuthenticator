@@ -4,13 +4,14 @@ using Microsoft.Win32;
 namespace Xuthenticator.App.Services;
 
 /// <summary>
-/// Manages the per-user "launch at sign-in" entry: HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Xuthenticator.
+/// Manages the per-user "launch at sign-in" entry:
+/// HKCU\Software\Microsoft\Windows\CurrentVersion\Run\{AppIdentity.StartupValueName} (Xuthenticator or XuthenticatorTest).
 /// The app starts with --minimized so it appears only in the system tray. No administrator rights are needed.
 /// </summary>
 public sealed class StartupService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Xuthenticator";
+    private const string ValueName = AppIdentity.StartupValueName;
 
     private readonly string _executablePath;
 

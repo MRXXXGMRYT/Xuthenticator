@@ -25,6 +25,7 @@ public partial class QrWindow : Window
         _entry = entry;
         InitializeComponent();
 
+        AccountTile.Value = entry.Icon;
         AccountTitleText.Text = entry.DisplayName;
         AccountSubtitleText.Text = string.IsNullOrWhiteSpace(entry.Name) ? string.Empty : entry.Account;
         AccountSubtitleText.Visibility = AccountSubtitleText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

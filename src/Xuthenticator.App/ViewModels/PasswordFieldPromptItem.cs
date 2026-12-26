@@ -1,3 +1,5 @@
+using Xuthenticator.Core.Icons;
+
 namespace Xuthenticator.App.ViewModels;
 
 /// <summary>
@@ -6,13 +8,14 @@ namespace Xuthenticator.App.ViewModels;
 /// </summary>
 public sealed class PasswordFieldPromptItem
 {
-    public PasswordFieldPromptItem(Guid id, string? name, string? account)
+    public PasswordFieldPromptItem(Guid id, string? name, string? account, string? icon = null)
     {
         Id = id;
         Account = (account ?? string.Empty).Trim();
         var trimmedName = (name ?? string.Empty).Trim();
         DisplayName = trimmedName.Length > 0 ? trimmedName : (Account.Length > 0 ? Account : "Saved password");
         ShowAccount = Account.Length > 0 && !string.Equals(Account, DisplayName, StringComparison.Ordinal);
+        Icon = IconValue.Normalize(icon);
     }
 
     public Guid Id { get; }
@@ -20,6 +23,8 @@ public sealed class PasswordFieldPromptItem
     public string DisplayName { get; }
 
     public string Account { get; }
+
+    public string Icon { get; }
 
     public bool ShowAccount { get; }
 

@@ -45,6 +45,8 @@ public sealed class PasswordFieldPromptService : IDisposable
     private readonly AutomationFocusChangedEventHandler _focusHandler;
     private readonly DispatcherTimer _debounceTimer;
     private readonly DispatcherTimer _pollTimer;
+    private readonly object _uiaQueueGate = new();
+    private Task _uiaQueue = Task.CompletedTask;
 
     private PasswordFieldPromptWindow? _window;
     private PasswordPromptTarget? _target;
@@ -125,15 +127,7 @@ public sealed class PasswordFieldPromptService : IDisposable
 
         _active = true;
         _suppressedTarget = null;
-        try
-        {
-            Automation.AddAutomationFocusChangedEventHandler(_focusHandler);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException or UnauthorizedAccessException)
-        {
-            // UI Automation focus events are unavailable; the polling timer still catches focused fields.
-        }
-
+        QueueFocusHandler(register: true);
         _pollTimer.Start();
         RequestProbe();
     }
@@ -154,14 +148,43 @@ public sealed class PasswordFieldPromptService : IDisposable
         _target = null;
         _suppressedTarget = null;
         HidePromptWindow();
+        QueueFocusHandler(register: false);
+    }
 
+    /// <summary>
+    /// Registers or unregisters the UI Automation focus-changed handler on a background thread, serialized in
+    /// call order. Calling Add/RemoveAutomationFocusChangedEventHandler on the UI thread can deadlock: the UIA
+    /// client waits for its event callbacks, while UIA provider callbacks for this process' own windows marshal
+    /// back to the same UI thread. The polling timer keeps working even if focus events are unavailable.
+    /// </summary>
+    private void QueueFocusHandler(bool register)
+    {
+        lock (_uiaQueueGate)
+        {
+            _uiaQueue = _uiaQueue.ContinueWith(
+                _ => UpdateFocusHandler(register),
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default);
+        }
+    }
+
+    private void UpdateFocusHandler(bool register)
+    {
         try
         {
-            Automation.RemoveAutomationFocusChangedEventHandler(_focusHandler);
+            if (register)
+            {
+                Automation.AddAutomationFocusChangedEventHandler(_focusHandler);
+            }
+            else
+            {
+                Automation.RemoveAutomationFocusChangedEventHandler(_focusHandler);
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or UnauthorizedAccessException)
         {
-            // Already removed or UI Automation is shutting down.
+            // UI Automation focus events are unavailable; the polling timer still catches focused fields.
         }
     }
 
@@ -466,7 +489,7 @@ public sealed class PasswordFieldPromptService : IDisposable
             ids[i] = candidate.Id;
             if (byId.TryGetValue(candidate.Id, out var entry))
             {
-                items.Add(new PasswordFieldPromptItem(entry.Id, entry.Name, entry.Account));
+                items.Add(new PasswordFieldPromptItem(entry.Id, entry.Name, entry.Account, entry.Icon));
             }
         }
 

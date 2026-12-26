@@ -219,6 +219,12 @@ public sealed class ShellViewModel : ObservableObject
 
     public bool HasFilteredPasswords => PasswordItems.Count > 0;
 
+    /// <summary>Auth cards can be dragged to reorder only when no search or code-type filter hides items and there are at least two.</summary>
+    public bool CanReorderAuth => _authFilter == "all" && _authSearch.Trim().Length == 0 && _allAuth.Count > 1;
+
+    /// <summary>Password rows can be dragged to reorder only when no search hides items and there are at least two.</summary>
+    public bool CanReorderPasswords => _passwordSearch.Trim().Length == 0 && _allPasswords.Count > 1;
+
     /// <summary>Vault has no accounts at all.</summary>
     public bool ShowAuthEmpty => _allAuth.Count == 0;
 
@@ -297,7 +303,7 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     private void RaiseAuthState() =>
-        OnPropertiesChanged(nameof(HasFilteredAuth), nameof(ShowAuthEmpty), nameof(ShowAuthNoResults));
+        OnPropertiesChanged(nameof(HasFilteredAuth), nameof(ShowAuthEmpty), nameof(ShowAuthNoResults), nameof(CanReorderAuth));
 
     // ------------------------------- Passwords -------------------------------
     public string PasswordSearch
@@ -330,7 +336,7 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     private void RaisePasswordState() =>
-        OnPropertiesChanged(nameof(HasFilteredPasswords), nameof(ShowPasswordsEmpty), nameof(ShowPasswordsNoResults));
+        OnPropertiesChanged(nameof(HasFilteredPasswords), nameof(ShowPasswordsEmpty), nameof(ShowPasswordsNoResults), nameof(CanReorderPasswords));
 
     private static bool Matches(string source, string query) =>
         source.Contains(query, StringComparison.OrdinalIgnoreCase);

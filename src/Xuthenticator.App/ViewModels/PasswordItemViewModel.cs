@@ -25,6 +25,8 @@ public sealed class PasswordItemViewModel : ObservableObject
 
     public string Subtitle { get; }
 
+    public string Icon => Entry.Icon;
+
     public bool HasSubtitle => Subtitle.Length > 0;
 
     /// <summary>Passwords are always hidden until the eye button is pressed for this row.</summary>

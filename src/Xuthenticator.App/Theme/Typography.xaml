@@ -2,9 +2,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Xuthenticator.App.Controls">
 
-    <!-- Inter (SIL OFL 1.1) and JetBrains Mono (SIL OFL 1.1), embedded from Assets/Fonts -->
-    <FontFamily x:Key="UiFont">pack://application:,,,/Xuthenticator;component/Assets/Fonts/#Inter</FontFamily>
-    <FontFamily x:Key="MonoFont">pack://application:,,,/Xuthenticator;component/Assets/Fonts/#JetBrains Mono</FontFamily>
+    <!-- Inter (SIL OFL 1.1) and JetBrains Mono (SIL OFL 1.1), embedded from Assets/Fonts in this assembly -->
+    <FontFamily x:Key="UiFont">pack://application:,,,/Assets/Fonts/#Inter</FontFamily>
+    <FontFamily x:Key="MonoFont">pack://application:,,,/Assets/Fonts/#JetBrains Mono</FontFamily>
 
     <controls:BoolToVisibilityConverter x:Key="BoolToVis" />
     <controls:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />

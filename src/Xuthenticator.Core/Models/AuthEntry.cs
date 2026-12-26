@@ -31,6 +31,9 @@ public sealed class AuthEntry
     /// <summary>Normalized Base32 secret (uppercase, no padding or separators).</summary>
     public string Secret { get; set; } = string.Empty;
 
+    /// <summary>Canonical icon value: "" (default), "service:&lt;slug&gt;" or "custom:&lt;base64 PNG&gt;".</summary>
+    public string Icon { get; set; } = string.Empty;
+
     public OtpKind Kind { get; set; } = OtpKind.Totp;
 
     public OtpAlgorithm Algorithm { get; set; } = OtpAlgorithm.Sha1;
@@ -62,6 +65,7 @@ public sealed class AuthEntry
         Name = Name,
         Account = Account,
         Secret = Secret,
+        Icon = Icon,
         Kind = Kind,
         Algorithm = Algorithm,
         Digits = Digits,

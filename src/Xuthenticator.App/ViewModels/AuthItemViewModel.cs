@@ -37,6 +37,8 @@ public sealed class AuthItemViewModel : ObservableObject
 
     public string Subtitle { get; }
 
+    public string Icon => Entry.Icon;
+
     public bool HasSubtitle => Subtitle.Length > 0;
 
     public bool IsTotp => Entry.Kind == OtpKind.Totp;

@@ -1,0 +1,154 @@
+<Window x:Class="Xuthenticator.App.Views.IconPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Xuthenticator.App.Controls"
+        Title="Xuthenticator"
+        Width="640" Height="620"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        AutomationProperties.AutomationId="IconPickerWindow">
+    <Window.Resources>
+        <Style x:Key="IconChoiceButton" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="4,7,4,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Margin="28" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="18" Effect="{StaticResource CardShadow}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable title bar -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,44,0" VerticalAlignment="Center">
+                        <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource BrandGradientBrush}" VerticalAlignment="Center">
+                            <controls:LucideIcon Kind="image" Width="14" Height="14" Foreground="#FFFFFF" StrokeThickness="2.1"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Text="Choose icon" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" Margin="9,0,0,0" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Style="{StaticResource TitleBarCloseButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                            Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close" AutomationProperties.AutomationId="IconPickerClose">
+                        <controls:LucideIcon Kind="x" Width="15" Height="15" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Search + upload -->
+            <Grid Grid.Row="1" Margin="22,2,22,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid>
+                    <TextBox x:Name="SearchBox" Height="38" Padding="36,0,12,0" Tag="Search services…"
+                             TextChanged="SearchBox_TextChanged"
+                             AutomationProperties.AutomationId="IconPickerSearch" AutomationProperties.Name="Search services" />
+                    <controls:LucideIcon Kind="search" Width="16" Height="16" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Left"
+                                         VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False" />
+                </Grid>
+                <Button x:Name="UploadButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Height="38" Margin="10,0,0,0" Padding="13,0"
+                        Click="Upload_Click" AutomationProperties.AutomationId="IconPickerUpload" AutomationProperties.Name="Upload custom icon">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:LucideIcon Kind="upload" Width="15" Height="15" />
+                        <TextBlock Text="Upload custom…" Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Border x:Name="ErrorPanel" Grid.Row="2" Style="{StaticResource ErrorBanner}" Margin="22,10,22,0" Padding="10,8" Visibility="Collapsed">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <controls:LucideIcon Kind="circle-alert" Width="15" Height="15" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                    <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="IconPickerError" />
+                </Grid>
+            </Border>
+
+            <!-- Choices -->
+            <ScrollViewer Grid.Row="3" Margin="18,10,18,4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <ItemsControl x:Name="ChoicesList" Focusable="False" AutomationProperties.AutomationId="IconPickerChoices">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Width="88" Height="74" Margin="3">
+                                <Button Style="{StaticResource IconChoiceButton}" Tag="{Binding}" Click="Option_Click"
+                                        AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel>
+                                        <controls:EntryIcon Value="{Binding Value}" Width="34" Height="34" CornerRadius="10" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,6,2,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Border x:Name="SelectionRing" CornerRadius="11" BorderThickness="1.5" BorderBrush="{DynamicResource AccentBrush}"
+                                        IsHitTestVisible="False" Visibility="Collapsed" />
+                                <Border x:Name="CheckBadge" Width="16" Height="16" CornerRadius="8" Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" IsHitTestVisible="False" Visibility="Collapsed">
+                                    <controls:LucideIcon Kind="check" Width="10" Height="10" StrokeThickness="3" Foreground="{DynamicResource SurfaceBrush}"
+                                                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter TargetName="SelectionRing" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="CheckBadge" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="22,12,22,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SelectionText" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Margin="0,0,12,0" AutomationProperties.AutomationId="IconPickerSelection" />
+                    <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Cancel" MinWidth="92" HorizontalAlignment="Right"
+                            IsCancel="True" AutomationProperties.AutomationId="IconPickerCancel" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -17,6 +17,9 @@ public sealed class PasswordEntry
 
     public string Password { get; set; } = string.Empty;
 
+    /// <summary>Canonical icon value: "" (default), "service:&lt;slug&gt;" or "custom:&lt;base64 PNG&gt;".</summary>
+    public string Icon { get; set; } = string.Empty;
+
     public DateTimeOffset CreatedUtc { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset UpdatedUtc { get; set; } = DateTimeOffset.UtcNow;
@@ -30,6 +33,7 @@ public sealed class PasswordEntry
         Name = Name,
         Account = Account,
         Password = Password,
+        Icon = Icon,
         CreatedUtc = newId ? DateTimeOffset.UtcNow : CreatedUtc,
         UpdatedUtc = UpdatedUtc,
     };

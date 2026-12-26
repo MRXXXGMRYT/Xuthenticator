@@ -221,27 +221,14 @@ public partial class QrPackWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var tile = new Border
+        var tile = new EntryIcon
         {
             Width = 22,
             Height = 22,
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = 7,
+            Value = entry.Icon,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new LucideIcon
-            {
-                Kind = "shield-check",
-                Width = 13,
-                Height = 13,
-                Foreground = Brushes.White,
-                StrokeThickness = 2.1,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
         };
-        if (Application.Current?.TryFindResource("EntryTile") is Style tileStyle)
-        {
-            tile.Style = tileStyle;
-        }
 
         Grid.SetColumn(tile, 0);
 

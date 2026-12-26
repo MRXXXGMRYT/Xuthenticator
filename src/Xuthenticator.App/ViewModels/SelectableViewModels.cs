@@ -20,6 +20,8 @@ public sealed class SelectableAccountViewModel : ObservableObject
 
     public string Subtitle { get; }
 
+    public string Icon => Entry.Icon;
+
     public bool HasSubtitle => Subtitle.Length > 0;
 
     public bool IsTotp => Entry.Kind == OtpKind.Totp;
@@ -51,6 +53,8 @@ public sealed class SelectablePasswordViewModel : ObservableObject
     public string Title { get; }
 
     public string Subtitle { get; }
+
+    public string Icon => Entry.Icon;
 
     public bool HasSubtitle => Subtitle.Length > 0;
 

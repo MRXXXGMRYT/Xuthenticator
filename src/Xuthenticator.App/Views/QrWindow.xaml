@@ -38,10 +38,7 @@
             <StackPanel Grid.Row="1" Margin="22,2,22,22">
                 <!-- Account header -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Border x:Name="AccountTile" Style="{StaticResource EntryTile}" Width="38" Height="38" CornerRadius="11" VerticalAlignment="Center">
-                        <controls:LucideIcon Kind="shield-check" Width="20" Height="20" Foreground="#FFFFFF" StrokeThickness="2.1"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <controls:EntryIcon x:Name="AccountTile" Width="38" Height="38" CornerRadius="11" VerticalAlignment="Center" />
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center" MaxWidth="300">
                         <TextBlock x:Name="AccountTitleText" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="QrAccountTitle" />

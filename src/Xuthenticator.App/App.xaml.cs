@@ -56,13 +56,13 @@ public partial class App : Application
         }
 
         // Single instance: a second launch wakes the running window instead of opening a second vault.
-        _mutex = new Mutex(initiallyOwned: true, AppPaths.MutexName, out var createdNew);
+        _mutex = new Mutex(initiallyOwned: true, AppIdentity.MutexName, out var createdNew);
         _ownsMutex = createdNew;
         if (!createdNew)
         {
             // "--quit" asks the running instance to exit cleanly (used by Setup and the uninstaller);
             // any other second launch wakes the existing window.
-            var targetEvent = quitRequested ? AppPaths.ExitEventName : AppPaths.ActivateEventName;
+            var targetEvent = quitRequested ? AppIdentity.ExitEventName : AppIdentity.ActivateEventName;
             try
             {
                 using var existing = EventWaitHandle.OpenExisting(targetEvent);
@@ -84,7 +84,7 @@ public partial class App : Application
             return;
         }
 
-        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, AppPaths.ActivateEventName);
+        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, AppIdentity.ActivateEventName);
         _activateRegistration = ThreadPool.RegisterWaitForSingleObject(
             _activateEvent,
             (_, _) => Dispatcher.BeginInvoke(new Action(() => _controller?.ShowMain())),
@@ -92,7 +92,7 @@ public partial class App : Application
             Timeout.Infinite,
             executeOnlyOnce: false);
 
-        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, AppPaths.ExitEventName);
+        _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, AppIdentity.ExitEventName);
         _exitRegistration = ThreadPool.RegisterWaitForSingleObject(
             _exitEvent,
             (_, _) => Dispatcher.BeginInvoke(new Action(() => _controller?.Quit())),
@@ -123,8 +123,8 @@ public partial class App : Application
         try
         {
             MessageBox.Show(
-                "Xuthenticator hit an unexpected error:\n\n" + e.Exception.Message + "\n\nYour vault stays encrypted on disk. If this keeps happening, restart Xuthenticator.",
-                "Xuthenticator",
+                $"{AppIdentity.DisplayName} hit an unexpected error:\n\n" + e.Exception.Message + $"\n\nYour vault stays encrypted on disk. If this keeps happening, restart {AppIdentity.DisplayName}.",
+                AppIdentity.DisplayName,
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -139,8 +139,8 @@ public partial class App : Application
         try
         {
             MessageBox.Show(
-                "Xuthenticator could not start:\n\n" + ex.Message,
-                "Xuthenticator",
+                $"{AppIdentity.DisplayName} could not start:\n\n" + ex.Message,
+                AppIdentity.DisplayName,
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }

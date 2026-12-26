@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Otp;
 using Xuthenticator.Core.Qr;
@@ -264,6 +265,7 @@ public static class ImportService
         var name = GetString(item, "name") ?? string.Empty;
         var account = GetString(item, "account") ?? string.Empty;
         var secret = GetString(item, "secret") ?? string.Empty;
+        var icon = GetIcon(item, "icon");
         var type = (GetString(item, "type") ?? "totp").Trim();
         var algorithmText = GetString(item, "algorithm") ?? "SHA1";
 
@@ -303,6 +305,7 @@ public static class ImportService
             Name = name,
             Account = account,
             Secret = Base32.Normalize(secret),
+            Icon = icon,
             Kind = kind,
             Algorithm = algorithm,
             Digits = digits,
@@ -326,6 +329,7 @@ public static class ImportService
             var name = (GetString(item, "name") ?? string.Empty).Trim();
             var account = (GetString(item, "account") ?? string.Empty).Trim();
             var password = GetString(item, "password") ?? string.Empty;
+            var icon = GetIcon(item, "icon");
             if (string.IsNullOrEmpty(account))
             {
                 result.Errors.Add($"Password {index}: account is required.");
@@ -343,6 +347,7 @@ public static class ImportService
                 Name = name,
                 Account = account,
                 Password = password,
+                Icon = icon,
             });
         }
     }
@@ -465,6 +470,20 @@ public static class ImportService
             JsonValueKind.Null => null,
             _ => throw new FormatException($"'{name}' must be a string."),
         };
+    }
+
+    /// <summary>
+    /// Icons are optional and forgiving during import: any missing, non-string or unrecognized value
+    /// becomes the default icon instead of failing the entry.
+    /// </summary>
+    private static string GetIcon(JsonElement element, string name)
+    {
+        if (!TryGetProperty(element, name, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return IconValue.Default;
+        }
+
+        return IconValue.Normalize(value.GetString());
     }
 
     private static int GetInt(JsonElement element, string name, int defaultValue)

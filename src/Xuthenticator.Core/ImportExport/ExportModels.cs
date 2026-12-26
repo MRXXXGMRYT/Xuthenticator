@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Otp;
 using Xuthenticator.Core.Qr;
@@ -45,6 +46,8 @@ public sealed class AuthExportAccount
 
     public string Secret { get; set; } = string.Empty;
 
+    public string Icon { get; set; } = string.Empty;
+
     public string Type { get; set; } = "totp";
 
     public string Algorithm { get; set; } = "SHA1";
@@ -74,6 +77,8 @@ public sealed class PasswordExportItem
     public string Account { get; set; } = string.Empty;
 
     public string Password { get; set; } = string.Empty;
+
+    public string Icon { get; set; } = string.Empty;
 }
 
 public static class ExportFormats
@@ -226,6 +231,7 @@ public static class ExportService
                     Name = p.Name,
                     Account = p.Account,
                     Password = p.Password,
+                    Icon = IconValue.Normalize(p.Icon),
                 }).ToList(),
             };
             var path = Path.Combine(destinationFolder, "Xuthenticator-Passwords.json");
@@ -252,6 +258,7 @@ public static class ExportService
         Name = entry.Name,
         Account = entry.Account,
         Secret = Base32.Normalize(entry.Secret),
+        Icon = IconValue.Normalize(entry.Icon),
         Type = entry.Kind == OtpKind.Hotp ? "hotp" : "totp",
         Algorithm = OtpService.AlgorithmLabel(entry.Algorithm),
         Digits = entry.Digits,

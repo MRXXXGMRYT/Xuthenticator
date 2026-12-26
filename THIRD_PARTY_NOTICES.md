@@ -26,10 +26,18 @@ the projects linked here.
 | Component | License | Project |
 | --- | --- | --- |
 | Lucide | ISC License | https://lucide.dev |
+| Simple Icons | CC0 1.0 Universal | https://simpleicons.org |
 
 Selected Lucide SVG icons are converted to geometry path data and embedded in the
-application (`src/Xuthenticator.App/Controls/IconData*.cs`). Xuthenticator is not
+application (`src/Xuthenticator.App/Controls/IconData.cs`). Xuthenticator is not
 affiliated with or endorsed by Lucide.
+
+Built-in service logo shapes and brand colors are taken from the Simple Icons
+project (`src/Xuthenticator.Core/Icons/IconCatalog.cs`), which is released under
+CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). All product names,
+logos and brands are the property of their respective owners and are used only to
+identify the corresponding services; their inclusion does not imply any
+affiliation with or endorsement by those owners.
 
 ## Build tools (not redistributed as libraries)
 

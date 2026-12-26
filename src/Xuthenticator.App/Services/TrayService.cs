@@ -11,8 +11,8 @@ namespace Xuthenticator.App.Services;
 
 /// <summary>
 /// System tray icon and context menu (WinForms NotifyIcon hosted on the WPF UI thread).
-/// Menu labels and order follow the product spec: Open Xuthenticator, Add new... (Authenticator / Password),
-/// Get code, View passwords, Quit Xuthenticator.
+/// Menu labels and order follow the product spec: Open Xuthenticator, Unlock for 30 seconds,
+/// Add new... (Authenticator / Password), Get code, View passwords, Quit Xuthenticator.
 /// The menu is rendered by <see cref="TrayMenuRenderer"/> so hover, text, arrows and separators stay legible in
 /// both themes for the main menu and the "Add new..." submenu (no system-blue selection highlight).
 /// </summary>
@@ -22,6 +22,7 @@ public sealed class TrayService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _menu;
     private readonly Forms.ToolStripMenuItem _addItem;
+    private readonly Forms.ToolStripMenuItem _unlockItem;
     private readonly TrayMenuRenderer _renderer;
     private readonly Drawing.Icon _icon;
     private readonly MemoryStream _iconStream;
@@ -59,8 +60,11 @@ public sealed class TrayService : IDisposable
             DropShadowEnabled = true,
         };
 
-        var openItem = new Forms.ToolStripMenuItem("Open Xuthenticator") { Font = _boldFont };
+        var openItem = new Forms.ToolStripMenuItem($"Open {AppIdentity.DisplayName}") { Font = _boldFont };
         openItem.Click += (_, _) => _app.ShowMain();
+
+        _unlockItem = new Forms.ToolStripMenuItem("Unlock for 30 seconds");
+        _unlockItem.Click += (_, _) => _app.TrayUnlockTemporarily();
 
         _addItem = new Forms.ToolStripMenuItem("Add new...");
         var addAuthItem = new Forms.ToolStripMenuItem("Authenticator");
@@ -88,10 +92,11 @@ public sealed class TrayService : IDisposable
         var viewPasswordsItem = new Forms.ToolStripMenuItem("View passwords");
         viewPasswordsItem.Click += (_, _) => _app.TrayViewPasswords();
 
-        var quitItem = new Forms.ToolStripMenuItem("Quit Xuthenticator");
+        var quitItem = new Forms.ToolStripMenuItem($"Quit {AppIdentity.DisplayName}");
         quitItem.Click += (_, _) => _app.Quit();
 
         _menu.Items.Add(openItem);
+        _menu.Items.Add(_unlockItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(_addItem);
         _menu.Items.Add(getCodeItem);
@@ -106,7 +111,7 @@ public sealed class TrayService : IDisposable
         _notifyIcon = new Forms.NotifyIcon
         {
             Icon = _icon,
-            Text = "Xuthenticator",
+            Text = AppIdentity.DisplayName,
             ContextMenuStrip = _menu,
             Visible = true,
         };
@@ -126,7 +131,7 @@ public sealed class TrayService : IDisposable
 
         try
         {
-            _notifyIcon.BalloonTipTitle = "Xuthenticator";
+            _notifyIcon.BalloonTipTitle = AppIdentity.DisplayName;
             _notifyIcon.BalloonTipText = message;
             _notifyIcon.BalloonTipIcon = kind == ToastKind.Error ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Info;
             _notifyIcon.ShowBalloonTip(4000);
@@ -144,7 +149,18 @@ public sealed class TrayService : IDisposable
             return;
         }
 
-        _notifyIcon.Text = _app.Vault.IsUnlocked ? "Xuthenticator — Vault unlocked" : "Xuthenticator — Vault locked";
+        var temporary = _app.IsTemporaryUnlock;
+        _unlockItem.Enabled = !_app.Vault.IsUnlocked && _app.Vault.VaultExists && !temporary && !_app.IsTemporaryUnlockPromptOpen;
+        if (temporary)
+        {
+            _notifyIcon.Text = $"{AppIdentity.DisplayName} — Prompts unlocked, {_app.TemporaryUnlockRemainingSeconds}s";
+        }
+        else
+        {
+            _notifyIcon.Text = _app.Vault.IsUnlocked
+                ? $"{AppIdentity.DisplayName} — Vault unlocked"
+                : $"{AppIdentity.DisplayName} — Vault locked";
+        }
     }
 
     private void OnNotifyIconMouseUp(object? sender, Forms.MouseEventArgs e)
@@ -242,7 +258,9 @@ public sealed class TrayService : IDisposable
 
     private static MemoryStream LoadResourceStream(string relativeUri)
     {
-        var uri = new Uri($"pack://application:,,,/Xuthenticator;component/{relativeUri}", UriKind.Absolute);
+        // Resolve against this assembly's actual name so the test flavor (XuthenticatorTest) finds its own resources.
+        var assemblyName = typeof(TrayService).Assembly.GetName().Name;
+        var uri = new Uri($"pack://application:,,,/{assemblyName};component/{relativeUri}", UriKind.Absolute);
         var resource = Application.GetResourceStream(uri)
                        ?? throw new InvalidOperationException($"Missing resource: {relativeUri}");
         var copy = new MemoryStream();

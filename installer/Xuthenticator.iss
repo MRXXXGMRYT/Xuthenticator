@@ -1,9 +1,9 @@
 ; Xuthenticator installer script for Inno Setup 6.7+
 ; Build with build\build-release.ps1 or:
-;   ISCC.exe /DAppVersion=1.1.0 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
+;   ISCC.exe /DAppVersion=1.2.0 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -38,8 +38,6 @@ VersionInfoCopyright=Copyright (C) 2026 Xuthenticator contributors
 ; Per-user install, no administrator rights needed.
 DefaultDirName={localappdata}\Programs\Xuthenticator
 DisableDirPage=no
-DefaultGroupName={#AppName}
-DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -70,8 +68,10 @@ Name: "startup"; Description: "Start Xuthenticator automatically when I sign in 
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Xuthenticator"; Filename: "{app}\{#AppExeName}"; Comment: "Open Xuthenticator"
-Name: "{group}\Uninstall Xuthenticator"; Filename: "{uninstallexe}"; Comment: "Remove Xuthenticator from this PC"
+; Top-level Start Menu shortcuts in {userprograms} (not inside a {group} folder), so they show up directly
+; in the Windows Start Menu app list and search results.
+Name: "{userprograms}\Xuthenticator"; Filename: "{app}\{#AppExeName}"; Comment: "Open Xuthenticator"
+Name: "{userprograms}\Uninstall Xuthenticator"; Filename: "{uninstallexe}"; Comment: "Remove Xuthenticator from this PC"
 Name: "{userdesktop}\Xuthenticator"; Filename: "{app}\{#AppExeName}"; Comment: "Open Xuthenticator"; Tasks: desktopicon
 
 [Registry]

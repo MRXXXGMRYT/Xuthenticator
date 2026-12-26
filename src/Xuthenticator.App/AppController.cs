@@ -9,6 +9,7 @@ using Microsoft.Win32;
 using Xuthenticator.App.Services;
 using Xuthenticator.App.ViewModels;
 using Xuthenticator.App.Views;
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.ImportExport;
 using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Otp;
@@ -46,11 +47,17 @@ public enum PendingAction
 /// </summary>
 public sealed class AppController : IDisposable
 {
+    /// <summary>How long the tray "Unlock for 30 seconds" action keeps password-field prompts active.</summary>
+    public const int TemporaryUnlockSeconds = 30;
+
     private readonly SettingsService _settingsService;
     private readonly bool _startMinimized;
     private readonly DispatcherTimer _tickTimer;
     private PasswordFieldPromptService? _passwordPrompts;
     private PendingAction _pending = PendingAction.None;
+    private bool _isTemporaryUnlock;
+    private bool _temporaryUnlockPromptOpen;
+    private DateTime _temporaryUnlockUntilUtc;
     private DateTime _lastActivityUtc;
     private CursorPoint _lastCursor;
     private bool _inputHooked;
@@ -108,6 +115,29 @@ public sealed class AppController : IDisposable
     public bool LastUnlockWasWrongPassword { get; private set; }
 
     public bool IsUnlocked => Vault.IsUnlocked;
+
+    /// <summary>
+    /// True while the tray "Unlock for 30 seconds" action is active: password-field prompts are armed and the
+    /// vault holds its decrypted data, but the shell is not loaded and the main window stays closed until it expires.
+    /// </summary>
+    public bool IsTemporaryUnlock => _isTemporaryUnlock;
+
+    /// <summary>True while the "Unlock for 30 seconds" master-password dialog is open.</summary>
+    public bool IsTemporaryUnlockPromptOpen => _temporaryUnlockPromptOpen;
+
+    public int TemporaryUnlockRemainingSeconds
+    {
+        get
+        {
+            if (!_isTemporaryUnlock)
+            {
+                return 0;
+            }
+
+            var remaining = _temporaryUnlockUntilUtc - DateTime.UtcNow;
+            return remaining <= TimeSpan.Zero ? 0 : (int)Math.Ceiling(remaining.TotalSeconds);
+        }
+    }
 
     /// <summary>Raised whenever <see cref="View"/> changes (onboarding, lock or unlocked shell).</summary>
     public event Action? StateChanged;
@@ -220,6 +250,9 @@ public sealed class AppController : IDisposable
         {
             return;
         }
+
+        // Any normal app interaction ends the tray-only temporary unlock; the window opens on the lock screen.
+        LockTemporaryUnlock();
 
         if (!MainWindow.IsVisible)
         {
@@ -350,9 +383,105 @@ public sealed class AppController : IDisposable
         return dialog.ShowDialog();
     }
 
+    /// <summary>
+    /// Tray action: asks for the master password and then arms password-field prompts only for 30 seconds.
+    /// The main window is never shown and the normal unlocked shell is not loaded.
+    /// </summary>
+    public void TrayUnlockTemporarily()
+    {
+        if (IsQuitting || _temporaryUnlockPromptOpen || _isTemporaryUnlock || Vault.IsUnlocked || !Vault.VaultExists)
+        {
+            return;
+        }
+
+        if (!Settings.PasswordPromptsEnabled)
+        {
+            Tray?.ShowBalloon("Password prompts are off. Turn on password prompts in Settings to use the 30-second unlock.", ToastKind.Info);
+            return;
+        }
+
+        var prompt = new PasswordPromptWindow(this, new PasswordPromptOptions
+        {
+            Title = "Unlock for 30 seconds",
+            Description = "Unlocks password-field prompts for 30 seconds. The app window stays closed and access ends automatically.",
+            FieldLabel = "MASTER PASSWORD",
+            Placeholder = "Master password",
+            SubmitLabel = "Unlock 30 seconds",
+            OnSubmit = TryTemporaryUnlockAsync,
+        });
+
+        _temporaryUnlockPromptOpen = true;
+        Tray?.UpdateState();
+        try
+        {
+            prompt.ShowDialog();
+        }
+        finally
+        {
+            _temporaryUnlockPromptOpen = false;
+            Tray?.UpdateState();
+        }
+    }
+
+    private async Task<string?> TryTemporaryUnlockAsync(string password)
+    {
+        if (IsQuitting || !Vault.VaultExists || _isTemporaryUnlock || Vault.IsUnlocked)
+        {
+            return "The vault cannot be unlocked right now.";
+        }
+
+        LastError = string.Empty;
+        LastUnlockWasWrongPassword = false;
+        if (string.IsNullOrEmpty(password))
+        {
+            return "Enter your master password.";
+        }
+
+        try
+        {
+            await Vault.UnlockAsync(password);
+        }
+        catch (VaultAuthenticationException)
+        {
+            LastError = "Incorrect master password. Check Caps Lock and try again.";
+            LastUnlockWasWrongPassword = true;
+            return LastError;
+        }
+        catch (VaultFormatException ex)
+        {
+            return "The vault could not be opened: " + ex.Message;
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            return "The vault could not be opened: " + ex.Message;
+        }
+
+        _isTemporaryUnlock = true;
+        _temporaryUnlockUntilUtc = DateTime.UtcNow.AddSeconds(TemporaryUnlockSeconds);
+        _lastActivityUtc = DateTime.UtcNow;
+        _lastCursor = GetCursorPoint();
+        _passwordPrompts?.Refresh();
+        return null;
+    }
+
+    private void LockTemporaryUnlock()
+    {
+        if (_isTemporaryUnlock)
+        {
+            LockVault(revealWindow: false);
+        }
+    }
+
+    private void ClearTemporaryUnlock()
+    {
+        _isTemporaryUnlock = false;
+        _temporaryUnlockUntilUtc = DateTime.MinValue;
+    }
+
     // Tray menu actions. While locked, the action is remembered and executed right after unlocking.
     public void TrayAddAuthenticator()
     {
+        LockTemporaryUnlock();
         if (Vault.IsUnlocked)
         {
             HideMain();
@@ -367,6 +496,7 @@ public sealed class AppController : IDisposable
 
     public void TrayAddPassword()
     {
+        LockTemporaryUnlock();
         if (Vault.IsUnlocked)
         {
             HideMain();
@@ -381,6 +511,7 @@ public sealed class AppController : IDisposable
 
     public void TrayGetCode()
     {
+        LockTemporaryUnlock();
         if (Vault.IsUnlocked)
         {
             ShowMain();
@@ -395,6 +526,7 @@ public sealed class AppController : IDisposable
 
     public void TrayViewPasswords()
     {
+        LockTemporaryUnlock();
         if (Vault.IsUnlocked)
         {
             ShowMain();
@@ -495,6 +627,7 @@ public sealed class AppController : IDisposable
             return false;
         }
 
+        ClearTemporaryUnlock();
         ResetActivity();
         Shell.Reload();
         Shell.Navigate(ShellViewModel.PageAuth);
@@ -511,6 +644,7 @@ public sealed class AppController : IDisposable
             return;
         }
 
+        ClearTemporaryUnlock();
         _passwordPrompts?.Deactivate();
         CloseSecondaryWindows();
         if (Vault.IsUnlocked)
@@ -590,7 +724,7 @@ public sealed class AppController : IDisposable
 
     private void OnPreProcessInput(object sender, PreProcessInputEventArgs e)
     {
-        if (!Vault.IsUnlocked)
+        if (!Vault.IsUnlocked || _isTemporaryUnlock)
         {
             return;
         }
@@ -603,12 +737,28 @@ public sealed class AppController : IDisposable
 
     private void OnTick()
     {
-        if (!Vault.IsUnlocked || IsQuitting)
+        if (!Vault.IsUnlocked || IsQuitting || _temporaryUnlockPromptOpen)
         {
+            // Auto-lock never runs while the 30-second prompt is verifying the master password.
             return;
         }
 
         var now = DateTime.UtcNow;
+        if (_isTemporaryUnlock)
+        {
+            // Temporary unlock is a fixed 30-second window: cursor movement or input never extends it.
+            if (now >= _temporaryUnlockUntilUtc)
+            {
+                LockVault(revealWindow: false);
+                return;
+            }
+
+            _lastCursor = GetCursorPoint();
+            _lastActivityUtc = now;
+            Tray?.UpdateState();
+            return;
+        }
+
         var cursor = GetCursorPoint();
         if (cursor != _lastCursor)
         {
@@ -632,7 +782,7 @@ public sealed class AppController : IDisposable
         {
             if (Vault.IsUnlocked)
             {
-                LockVault(revealWindow: true);
+                LockVault(revealWindow: !_isTemporaryUnlock);
             }
         }
     }
@@ -641,7 +791,7 @@ public sealed class AppController : IDisposable
     {
         if (e.Mode == PowerModes.Suspend && Vault.IsUnlocked)
         {
-            LockVault(revealWindow: true);
+            LockVault(revealWindow: !_isTemporaryUnlock);
         }
     }
 
@@ -739,6 +889,104 @@ public sealed class AppController : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Moves an authenticator card to <paramref name="insertIndex"/>, a gap index (0..count) in the current order
+    /// before the drag started, and persists the new order atomically.
+    /// </summary>
+    public async Task<bool> ReorderAuthAsync(Guid id, int insertIndex)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var list = data.Authenticators;
+        var oldIndex = list.FindIndex(a => a.Id == id);
+        if (oldIndex < 0)
+        {
+            return false;
+        }
+
+        insertIndex = Math.Clamp(insertIndex, 0, list.Count);
+        var newIndex = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
+        if (newIndex == oldIndex)
+        {
+            return false;
+        }
+
+        var snapshot = list.Select(a => a.Clone()).ToList();
+        var moved = list[oldIndex];
+        list.RemoveAt(oldIndex);
+        list.Insert(newIndex, moved);
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            list.Clear();
+            list.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        return true;
+    }
+
+    /// <summary>
+    /// Moves a password row to <paramref name="insertIndex"/>, a gap index (0..count) in the current order
+    /// before the drag started, and persists the new order atomically.
+    /// </summary>
+    public async Task<bool> ReorderPasswordAsync(Guid id, int insertIndex)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var list = data.Passwords;
+        var oldIndex = list.FindIndex(p => p.Id == id);
+        if (oldIndex < 0)
+        {
+            return false;
+        }
+
+        insertIndex = Math.Clamp(insertIndex, 0, list.Count);
+        var newIndex = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
+        if (newIndex == oldIndex)
+        {
+            return false;
+        }
+
+        var snapshot = list.Select(p => p.Clone()).ToList();
+        var moved = list[oldIndex];
+        list.RemoveAt(oldIndex);
+        list.Insert(newIndex, moved);
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            list.Clear();
+            list.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        return true;
+    }
+
     public async Task<bool> NextHotpAsync(AuthItemViewModel item)
     {
         var data = Vault.Data;
@@ -787,6 +1035,7 @@ public sealed class AppController : IDisposable
         candidate.Name = (candidate.Name ?? string.Empty).Trim();
         candidate.Account = (candidate.Account ?? string.Empty).Trim();
         candidate.Password ??= string.Empty;
+        candidate.Icon = IconValue.Normalize(candidate.Icon);
 
         if (candidate.Name.Length > 128)
         {
@@ -928,6 +1177,7 @@ public sealed class AppController : IDisposable
                 var entry = source.Clone(newId: true);
                 entry.Name = (entry.Name ?? string.Empty).Trim();
                 entry.Account = (entry.Account ?? string.Empty).Trim();
+                entry.Icon = IconValue.Normalize(entry.Icon);
                 if (entry.Account.Length == 0 || string.IsNullOrEmpty(entry.Password))
                 {
                     continue;

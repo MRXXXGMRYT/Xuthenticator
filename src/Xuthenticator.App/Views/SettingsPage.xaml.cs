@@ -7,6 +7,7 @@ public partial class SettingsPage : UserControl
 {
     public const string ProjectUrl = "https://github.com/MRXXXGMRYT/Xuthenticator";
     public const string LucideUrl = "https://lucide.dev";
+    public const string SimpleIconsUrl = "https://simpleicons.org";
 
     private readonly AppController _app;
 
@@ -30,6 +31,8 @@ public partial class SettingsPage : UserControl
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e) => _app.OpenFolder(_app.Paths.DataDirectory);
 
     private void OpenLucide_Click(object sender, RoutedEventArgs e) => _app.OpenUrl(LucideUrl);
+
+    private void OpenSimpleIcons_Click(object sender, RoutedEventArgs e) => _app.OpenUrl(SimpleIconsUrl);
 
     private void OpenGitHub_Click(object sender, RoutedEventArgs e) => _app.OpenUrl(ProjectUrl);
 }

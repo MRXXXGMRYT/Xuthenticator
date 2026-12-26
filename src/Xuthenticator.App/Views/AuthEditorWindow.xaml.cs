@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Xuthenticator.App.Controls;
+using Xuthenticator.Core.Icons;
 using Xuthenticator.Core.Models;
 using Xuthenticator.Core.Otp;
 
@@ -14,6 +16,7 @@ public partial class AuthEditorWindow : Window
     private readonly AppController _app;
     private readonly AuthEntry? _existing;
     private readonly bool _isNew;
+    private string _icon = IconValue.Default;
     private bool _busy;
     private bool _allowClose;
 
@@ -64,6 +67,8 @@ public partial class AuthEditorWindow : Window
             CounterBox.Text = "0";
         }
 
+        _icon = IconValue.Normalize(existing?.Icon);
+        UpdateIconEditor();
         UpdateKindPanels();
 
         NameBox.TextChanged += (_, _) => HideError();
@@ -95,6 +100,28 @@ public partial class AuthEditorWindow : Window
                 AccountBox.SelectAll();
             }
         }));
+    }
+
+    private void UpdateIconEditor()
+    {
+        IconPreview.Value = _icon;
+        IconLabel.Text = IconText.Describe(_icon);
+    }
+
+    private void ChooseIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        var picker = new IconPickerWindow(_app, _icon);
+        if (picker.ShowDialog() == true)
+        {
+            _icon = IconValue.Normalize(picker.SelectedIcon);
+            UpdateIconEditor();
+            HideError();
+        }
     }
 
     private void UpdateKindPanels()
@@ -165,6 +192,7 @@ public partial class AuthEditorWindow : Window
         candidate.Digits = Digits8.IsChecked == true ? 8 : 6;
         candidate.Period = Period15.IsChecked == true ? 15 : Period60.IsChecked == true ? 60 : 30;
         candidate.Counter = kind == OtpKind.Hotp ? counter : 0;
+        candidate.Icon = _icon;
 
         AuthEntryValidator.Normalize(candidate);
         if (!AuthEntryValidator.TryValidate(candidate, out var validationError))
