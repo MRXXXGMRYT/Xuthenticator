@@ -174,7 +174,7 @@
                             <StackPanel VerticalAlignment="Center" Margin="2,0,14,0">
                                 <TextBlock Text="Offer saved passwords in other apps" Style="{StaticResource H3}" FontSize="14" />
                                 <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
-                                           Text="When you click a password field in another window, show a small card with matching saved passwords. Off by default; only active while the vault is unlocked." />
+                                           Text="Show matching saved passwords when you click a password field in another app." />
                             </StackPanel>
                             <CheckBox Grid.Column="1" Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
                                       IsChecked="{Binding Settings.PasswordPromptsEnabled, Mode=TwoWay}"
@@ -190,7 +190,7 @@
                                     </Grid.ColumnDefinitions>
                                     <controls:LucideIcon Kind="info" Width="15" Height="15" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
                                     <TextBlock Grid.Column="1" Style="{StaticResource Caption}" TextWrapping="Wrap" LineHeight="17"
-                                               Text="Uses Windows UI Automation to detect focused password fields and types the chosen password with simulated keystrokes. No keyboard or mouse hooks, no process injection, no screen reading and no clipboard use. Elevated windows, games and apps whose fields are not exposed to Windows UI Automation cannot be detected or filled." />
+                                               Text="Works with most standard Windows apps. Elevated windows and games may not be detected." />
                                 </Grid>
                             </Border>
 
@@ -227,10 +227,10 @@
 
                             <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,0,2,2"
                                        Visibility="{Binding Settings.HasIgnoredPromptApps, Converter={StaticResource InverseBoolToVis}}"
-                                       Text="No excluded apps. Use “Don't prompt in …” on the prompt, or remove an app here to allow prompts again." />
+                                       Text="No excluded apps." />
 
                             <TextBlock Style="{StaticResource Muted}" Margin="2,9,2,0" TextWrapping="Wrap"
-                                       Text="Only excluded app names are stored, in settings.json. Nothing about the apps you use is logged or sent anywhere." />
+                                       Text="Only excluded app names are stored." />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -270,6 +270,61 @@
                             <CheckBox Grid.Column="1" Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
                                       IsChecked="{Binding Settings.MinimizeToTray, Mode=TwoWay}"
                                       AutomationProperties.AutomationId="MinimizeToTrayToggle" AutomationProperties.Name="Keep running in the tray" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Updates -->
+                <Border Style="{StaticResource CardBorder}" Padding="18,16,18,6" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="UPDATES" Style="{StaticResource SectionLabel}" Margin="2,0,0,4" />
+
+                        <Grid Margin="0,10,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="2,0,14,0">
+                                <TextBlock Text="Automatic updates" Style="{StaticResource H3}" FontSize="14" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                           Text="Check GitHub for the latest release and download it automatically. Your vault and saved files are kept." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource SwitchCheckBox}" VerticalAlignment="Center"
+                                      IsChecked="{Binding Settings.AutoUpdateEnabled, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="AutoUpdateToggle" AutomationProperties.Name="Automatic updates" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Margin="0,14,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="2,0,14,0">
+                                <TextBlock Text="Current version" Style="{StaticResource H3}" FontSize="14" />
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                           Text="{Binding Settings.UpdateStatusText}"
+                                           AutomationProperties.AutomationId="UpdateStatusText" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SecondaryButton}" Click="CheckForUpdates_Click"
+                                        IsEnabled="{Binding Settings.CanCheckForUpdates}"
+                                        AutomationProperties.AutomationId="CheckForUpdatesButton" AutomationProperties.Name="Check for updates">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LucideIcon Kind="refresh-cw" Width="15" Height="15" />
+                                        <TextBlock Text="Check for updates" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Click="InstallUpdate_Click"
+                                        Visibility="{Binding Settings.HasReadyUpdate, Converter={StaticResource BoolToVis}}"
+                                        AutomationProperties.AutomationId="InstallUpdateButton" AutomationProperties.Name="Install update">
+                                    <StackPanel Orientation="Horizontal">
+                                        <controls:LucideIcon Kind="download" Width="15" Height="15" />
+                                        <TextBlock Text="Install update" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
                 </Border>

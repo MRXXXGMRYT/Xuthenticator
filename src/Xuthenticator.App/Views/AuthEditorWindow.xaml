@@ -37,8 +37,7 @@
 
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" MaxHeight="610">
                 <StackPanel Margin="22,2,22,22">
-                    <TextBlock x:Name="DescriptionText" Style="{StaticResource BodySecondary}" FontSize="13.5" LineHeight="20" Margin="2,0,2,0"
-                               Text="Enter the setup key from your service. Xuthenticator generates fresh codes on this PC and never uploads the key." />
+                    <TextBlock x:Name="DescriptionText" Style="{StaticResource BodySecondary}" FontSize="13.5" LineHeight="20" Margin="2,0,2,0" />
 
                     <StackPanel x:Name="FormPanel">
                         <!-- Icon -->
@@ -88,8 +87,6 @@
                         <TextBlock Text="KEY (REQUIRED)" Style="{StaticResource SectionLabel}" Margin="2,16,0,8" />
                         <controls:RevealTextBox x:Name="SecretBox" Placeholder="Base32 setup key, e.g. JBSWY3DPEHPK3PXP" MaxLength="512"
                                                 AutomationProperties.AutomationId="AuthSecretBox" AutomationProperties.Name="Key" />
-                        <TextBlock Style="{StaticResource Muted}" Margin="2,6,2,0" TextWrapping="Wrap"
-                                   Text="Spaces and dashes are ignored. The key stays hidden unless you press the eye icon." />
 
                         <!-- Algorithm + Digits -->
                         <Grid Margin="0,16,0,0">
@@ -150,8 +147,6 @@
                                         AutomationProperties.Name="Increase counter" AutomationProperties.AutomationId="AuthCounterPlus">
                                     <controls:LucideIcon Kind="plus" Width="15" Height="15" />
                                 </Button>
-                                <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" MaxWidth="260"
-                                           Text="The counter advances each time you request the next code." />
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
@@ -162,7 +157,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                            <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                             <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="AuthEditorError" />
                         </Grid>

@@ -28,6 +28,20 @@ public partial class SettingsPage : UserControl
         }
     }
 
+    private async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _app.CheckForUpdatesAsync(manual: true);
+        }
+        catch (Exception ex)
+        {
+            _app.Toast("Could not check for updates: " + ex.Message, ToastKind.Error);
+        }
+    }
+
+    private void InstallUpdate_Click(object sender, RoutedEventArgs e) => _app.InstallUpdateAndRestart();
+
     private void OpenDataFolder_Click(object sender, RoutedEventArgs e) => _app.OpenFolder(_app.Paths.DataDirectory);
 
     private void OpenLucide_Click(object sender, RoutedEventArgs e) => _app.OpenUrl(LucideUrl);

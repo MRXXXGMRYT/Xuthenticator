@@ -92,7 +92,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <controls:LucideIcon Kind="circle-alert" Width="15" Height="15" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                    <controls:LucideIcon Kind="octagon-alert" Width="15" Height="15" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
                     <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap"
                                AutomationProperties.AutomationId="IconPickerError" />
                 </Grid>

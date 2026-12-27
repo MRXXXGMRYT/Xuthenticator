@@ -107,7 +107,7 @@ public partial class MainWindow : Window
                 ToastIcon.SetResourceReference(LucideIcon.ForegroundProperty, "ToastSuccessBrush");
                 break;
             case ToastKind.Error:
-                ToastIcon.Kind = "circle-alert";
+                ToastIcon.Kind = "octagon-alert";
                 ToastIcon.SetResourceReference(LucideIcon.ForegroundProperty, "ToastDangerBrush");
                 break;
             default:

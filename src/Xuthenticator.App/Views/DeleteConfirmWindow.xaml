@@ -22,7 +22,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" Margin="20,0,44,0" VerticalAlignment="Center">
                         <Border Width="26" Height="26" CornerRadius="8" Background="{DynamicResource DangerSoftBrush}" VerticalAlignment="Center">
-                            <controls:LucideIcon Kind="triangle-alert" Width="14" Height="14" Foreground="{DynamicResource DangerBrush}" StrokeThickness="2.2"
+                            <controls:LucideIcon Kind="shield-alert" Width="14" Height="14" Foreground="{DynamicResource DangerBrush}" StrokeThickness="2.2"
                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="TitleText" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"

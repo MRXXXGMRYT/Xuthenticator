@@ -60,7 +60,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                         <TextBlock x:Name="QrErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap" />
                     </Grid>
                 </Border>
@@ -75,7 +75,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                         <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" LineHeight="17"
                                    Text="This QR code and setup link contain the account's secret key. Keep them private, and close this window when you are done." />
                     </Grid>

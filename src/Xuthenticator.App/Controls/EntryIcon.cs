@@ -22,7 +22,14 @@ public sealed class EntryIcon : FrameworkElement
         nameof(CornerRadius), typeof(double), typeof(EntryIcon),
         new FrameworkPropertyMetadata(10.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    private sealed record ServiceVisual(Geometry? Geometry, Brush Background, Brush Foreground);
+    private sealed record ServiceLayer(Geometry Geometry, Brush Brush);
+
+    private sealed record ServiceVisual(
+        Geometry? Geometry,
+        Brush Background,
+        Brush Foreground,
+        IReadOnlyList<ServiceLayer>? Layers = null,
+        Rect LayerBounds = default);
 
     private static readonly object VisualCacheLock = new();
     private static readonly Dictionary<string, ServiceVisual> VisualCache = new(StringComparer.Ordinal);
@@ -209,6 +216,29 @@ public sealed class EntryIcon : FrameworkElement
     private static void DrawServiceIcon(DrawingContext dc, ServiceVisual visual, Rect bounds, Geometry clip, double radius, double width, double height)
     {
         dc.DrawRoundedRectangle(visual.Background, null, bounds, radius, radius);
+
+        if (visual.Layers is { Count: > 0 } layers && !visual.LayerBounds.IsEmpty)
+        {
+            var layerBounds = visual.LayerBounds;
+            var target = Math.Min(width, height) * 0.66;
+            var scale = Math.Min(target / layerBounds.Width, target / layerBounds.Height);
+            var offsetX = (width - layerBounds.Width * scale) / 2.0 - layerBounds.X * scale;
+            var offsetY = (height - layerBounds.Height * scale) / 2.0 - layerBounds.Y * scale;
+
+            dc.PushClip(clip);
+            dc.PushTransform(new TranslateTransform(offsetX, offsetY));
+            dc.PushTransform(new ScaleTransform(scale, scale));
+            foreach (var layer in layers)
+            {
+                dc.DrawGeometry(layer.Brush, null, layer.Geometry);
+            }
+
+            dc.Pop();
+            dc.Pop();
+            dc.Pop();
+            return;
+        }
+
         if (visual.Geometry is null)
         {
             return;
@@ -251,6 +281,32 @@ public sealed class EntryIcon : FrameworkElement
 
     private static ServiceVisual BuildServiceVisual(ServiceIcon service)
     {
+        if (BrandLogos.Find(service.Id) is { Layers.Count: > 0 } logo)
+        {
+            var logoLayers = new List<ServiceLayer>(logo.Layers.Count);
+            var union = Rect.Empty;
+            foreach (var layer in logo.Layers)
+            {
+                try
+                {
+                    var parsed = Geometry.Parse("F1 " + layer.PathData);
+                    parsed.Freeze();
+                    var layerColor = ParseHexColor(layer.HexColor);
+                    logoLayers.Add(new ServiceLayer(parsed, CreateFrozenBrush(layerColor.R, layerColor.G, layerColor.B)));
+                    union.Union(parsed.Bounds);
+                }
+                catch (FormatException)
+                {
+                    // Skip a malformed layer rather than losing the whole logo.
+                }
+            }
+
+            if (logoLayers.Count > 0 && !union.IsEmpty && union.Width > 0 && union.Height > 0)
+            {
+                return new ServiceVisual(null, Brushes.White, Brushes.White, logoLayers, union);
+            }
+        }
+
         var color = ParseHexColor(service.HexColor);
         var background = CreateFrozenBrush(color.R, color.G, color.B);
         var foreground = IsLightColor(color) ? DarkGlyphBrush : Brushes.White;

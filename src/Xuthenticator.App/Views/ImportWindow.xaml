@@ -66,7 +66,7 @@
                                 </Border>
                                 <TextBlock Text="Drop QR images, exports or backups here" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                                            HorizontalAlignment="Center" Margin="0,9,0,0" />
-                                <TextBlock Text="QR images, .json, .txt or .xbackup · everything is processed on this PC" Style="{StaticResource Caption}" HorizontalAlignment="Center"
+                                <TextBlock Text="QR images, .json, .txt or .xbackup" Style="{StaticResource Caption}" HorizontalAlignment="Center"
                                            TextAlignment="Center" TextWrapping="Wrap" Margin="0,3,0,0" />
                                 <Button x:Name="ChooseFilesButton" Style="{StaticResource SecondaryButton}" Height="34" Padding="13,0" HorizontalAlignment="Center" Margin="0,11,0,0"
                                         Click="ChooseFiles_Click" AutomationProperties.AutomationId="ChooseFilesButton" AutomationProperties.Name="Choose files to import">
@@ -84,7 +84,7 @@
                                  VerticalContentAlignment="Top" Padding="11,8" FontFamily="{StaticResource MonoFont}" FontSize="12" MaxLength="2000000"
                                  AutomationProperties.AutomationId="ImportPasteBox" AutomationProperties.Name="Pasted links, image URLs or JSON" />
                         <TextBlock Style="{StaticResource Muted}" Margin="2,6,2,0" TextWrapping="Wrap"
-                                   Text="One link per line: otpauth:// links, Google Authenticator migration links, https:// image URLs or a Xuthenticator JSON export." />
+                                   Text="Paste otpauth:// links, migration links, image URLs or JSON." />
 
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <Button x:Name="ParsePasteButton" Style="{StaticResource PrimaryButton}" Height="36" Padding="14,0" Click="ParsePaste_Click"
@@ -118,7 +118,7 @@
                                 </Grid.ColumnDefinitions>
                                 <controls:LucideIcon Kind="info" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,1,8,0" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource Caption}" TextWrapping="Wrap" LineHeight="17"
-                                           Text="QR codes and links are decoded locally. The only network access is downloading an image URL you paste, and only when you press Read pasted links." />
+                                           Text="QR codes and links are read on this PC." />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -132,7 +132,7 @@
                                 </Border>
                                 <TextBlock Text="Drop your .xbackup file here" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                                            HorizontalAlignment="Center" Margin="0,10,0,0" />
-                                <TextBlock Text="Encrypted backups are decrypted on this PC only." Style="{StaticResource Caption}" HorizontalAlignment="Center"
+                                <TextBlock Text="Decrypted on this PC only." Style="{StaticResource Caption}" HorizontalAlignment="Center"
                                            TextAlignment="Center" Margin="0,3,0,0" />
                                 <Button x:Name="ChooseBackupButton" Style="{StaticResource SecondaryButton}" Height="36" Padding="14,0" HorizontalAlignment="Center" Margin="0,13,0,0"
                                         Click="ChooseBackup_Click" AutomationProperties.AutomationId="ChooseBackupButton" AutomationProperties.Name="Choose backup file">
@@ -152,7 +152,7 @@
                                 </Grid.ColumnDefinitions>
                                 <controls:LucideIcon Kind="shield-check" Width="16" Height="16" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource BodySecondary}" FontSize="12.5" LineHeight="18" TextWrapping="Wrap"
-                                           Text="Restoring adds every account, password, recovery entry and backup code from the backup to your current vault. Nothing is overwritten and the backup file stays untouched. You will need the backup password you chose when you created it." />
+                                           Text="Restoring adds everything from the backup to your vault. Nothing is overwritten." />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -164,7 +164,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                            <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                             <TextBlock x:Name="InputErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" LineHeight="18" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="ImportInputError" />
                         </Grid>
@@ -199,7 +199,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                         <TextBlock x:Name="ReviewErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" LineHeight="18" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImportReviewErrors" />
                     </Grid>
@@ -211,7 +211,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                         <TextBlock x:Name="ReviewWarningText" Grid.Column="1" Foreground="{DynamicResource WarningBrush}" FontSize="12" LineHeight="17" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImportReviewWarnings" />
                     </Grid>
@@ -285,7 +285,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                         <TextBlock x:Name="ReviewImportErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImportSubmitError" />
                     </Grid>

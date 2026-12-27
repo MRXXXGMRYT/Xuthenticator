@@ -29,9 +29,8 @@ public partial class AuthEditorWindow : Window
 
         TitleText.Text = _isNew ? "Add authenticator" : "Edit authenticator";
         SaveButtonText.Text = _isNew ? "Add account" : "Save changes";
-        DescriptionText.Text = _isNew
-            ? "Enter the setup key from your service. Xuthenticator generates fresh codes on this PC and never uploads the key."
-            : "Update this account's details. Leave the key as it is unless the service issued a new one.";
+        DescriptionText.Text = "Update this account's details. Leave the key as it is unless the service issued a new one.";
+        DescriptionText.Visibility = _isNew ? Visibility.Collapsed : Visibility.Visible;
 
         if (existing is not null)
         {

@@ -121,10 +121,8 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <controls:LucideIcon Kind="shield-check" Width="15" Height="15" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="Encrypted locally" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Encrypted &amp; Safe" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="7,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="Argon2id + AES-256-GCM" Style="{StaticResource Muted}" Margin="0,6,0,0" />
-                            <TextBlock Text="Nothing leaves this PC." Style="{StaticResource Muted}" Margin="0,2,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

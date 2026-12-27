@@ -288,6 +288,12 @@ public sealed class ShellViewModel : ObservableObject
     /// <summary>Password rows can be dragged to reorder only when no search hides items and there are at least two.</summary>
     public bool CanReorderPasswords => _passwordSearch.Trim().Length == 0 && _allPasswords.Count > 1;
 
+    /// <summary>Recovery rows can be dragged to reorder only when no search hides items and there are at least two.</summary>
+    public bool CanReorderRecovery => _recoverySearch.Trim().Length == 0 && _allRecovery.Count > 1;
+
+    /// <summary>Backup-code cards can be dragged to reorder only when no search hides items and there are at least two.</summary>
+    public bool CanReorderBackupCodes => _backupCodeSearch.Trim().Length == 0 && _allBackupCodes.Count > 1;
+
     /// <summary>Vault has no accounts at all.</summary>
     public bool ShowAuthEmpty => _allAuth.Count == 0;
 
@@ -449,7 +455,7 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     private void RaiseRecoveryState() =>
-        OnPropertiesChanged(nameof(HasFilteredRecovery), nameof(ShowRecoveryEmpty), nameof(ShowRecoveryNoResults));
+        OnPropertiesChanged(nameof(HasFilteredRecovery), nameof(ShowRecoveryEmpty), nameof(ShowRecoveryNoResults), nameof(CanReorderRecovery));
 
     // ------------------------------- Backup codes -------------------------------
     public string BackupCodeSearch
@@ -487,7 +493,7 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     private void RaiseBackupCodeState() =>
-        OnPropertiesChanged(nameof(HasFilteredBackupCodes), nameof(ShowBackupCodesEmpty), nameof(ShowBackupCodesNoResults));
+        OnPropertiesChanged(nameof(HasFilteredBackupCodes), nameof(ShowBackupCodesEmpty), nameof(ShowBackupCodesNoResults), nameof(CanReorderBackupCodes));
 
     private static bool Matches(string source, string query) =>
         source.Contains(query, StringComparison.OrdinalIgnoreCase);

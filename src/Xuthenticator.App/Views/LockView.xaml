@@ -32,7 +32,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <controls:LucideIcon Kind="circle-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
+                                <controls:LucideIcon Kind="octagon-alert" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Top" Margin="0,2,8,0" />
                                 <TextBlock x:Name="ErrorText" Grid.Column="1" Foreground="{DynamicResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap" AutomationProperties.AutomationId="LockError" />
                             </Grid>
                         </Border>
@@ -44,7 +44,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <controls:LucideIcon Kind="lightbulb" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,2,9,0" />
+                                <controls:LucideIcon Kind="sparkles" Width="16" Height="16" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,2,9,0" />
                                 <StackPanel Grid.Column="1">
                                     <TextBlock Text="Password hints" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <StackPanel x:Name="HintList" Margin="0,4,0,0" />
@@ -64,7 +64,7 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
                     <controls:LucideIcon Kind="shield-check" Width="14" Height="14" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
-                    <TextBlock Style="{StaticResource Muted}" Text="Argon2id + AES-256-GCM · encrypted on this PC only" Margin="7,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock Style="{StaticResource Muted}" Text="Encrypted With Argon2id + AES-256-GCM" Margin="7,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

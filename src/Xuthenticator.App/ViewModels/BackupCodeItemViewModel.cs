@@ -46,6 +46,7 @@ public sealed class BackupCodeRowViewModel : ObservableObject
 public sealed class BackupCodeItemViewModel : ObservableObject
 {
     private bool _isCopied;
+    private bool _isExpanded;
     private DateTime _copiedUntil;
 
     public BackupCodeItemViewModel(BackupCodeEntry entry)
@@ -79,6 +80,27 @@ public sealed class BackupCodeItemViewModel : ObservableObject
     public bool HasRows => Rows.Count > 0;
 
     public bool HasNoRows => Rows.Count == 0;
+
+    /// <summary>Cards start collapsed; the chevron toggle reveals the remaining codes.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (SetProperty(ref _isExpanded, value))
+            {
+                OnPropertiesChanged(nameof(ShowRows), nameof(ExpandIconKind), nameof(ExpandToolTip));
+            }
+        }
+    }
+
+    public bool ShowRows => IsExpanded && HasRows;
+
+    public string ExpandIconKind => IsExpanded ? "chevron-down" : "chevron-up";
+
+    public string ExpandToolTip => IsExpanded ? "Hide codes" : "Show codes";
+
+    public void ToggleExpanded() => IsExpanded = !IsExpanded;
 
     public string CountLabel => Rows.Count switch
     {

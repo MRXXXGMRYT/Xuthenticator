@@ -42,6 +42,9 @@ public sealed class AppSettings
     /// Only app names the user explicitly excluded are stored here.
     /// </summary>
     public List<string> IgnoredPromptApps { get; set; } = [];
+
+    /// <summary>Check GitHub for the latest release and download it automatically when a newer version exists.</summary>
+    public bool AutoUpdateEnabled { get; set; } = true;
 }
 
 public sealed class SettingsService

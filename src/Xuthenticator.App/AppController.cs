@@ -54,6 +54,7 @@ public sealed class AppController : IDisposable
     private readonly SettingsService _settingsService;
     private readonly bool _startMinimized;
     private readonly DispatcherTimer _tickTimer;
+    private readonly DispatcherTimer _updateTimer;
     private PasswordFieldPromptService? _passwordPrompts;
     private PendingAction _pending = PendingAction.None;
     private bool _isTemporaryUnlock;
@@ -76,6 +77,7 @@ public sealed class AppController : IDisposable
         Startup = new StartupService();
         Clipboard = new ClipboardService { ClearAfterSeconds = Settings.ClearClipboardSeconds };
         Fetcher = new QrImageFetcher();
+        Updates = new UpdateService();
         Shell = new ShellViewModel(this);
 
         _tickTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -83,6 +85,12 @@ public sealed class AppController : IDisposable
             Interval = TimeSpan.FromSeconds(1),
         };
         _tickTimer.Tick += (_, _) => OnTick();
+
+        _updateTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(8),
+        };
+        _updateTimer.Tick += OnUpdateTimerTick;
     }
 
     public AppPaths Paths { get; }
@@ -98,6 +106,8 @@ public sealed class AppController : IDisposable
     public ClipboardService Clipboard { get; }
 
     public QrImageFetcher Fetcher { get; }
+
+    public UpdateService Updates { get; }
 
     public ShellViewModel Shell { get; }
 
@@ -183,6 +193,9 @@ public sealed class AppController : IDisposable
             MainWindow.Show();
             MainWindow.Activate();
         }
+
+        _passwordPrompts.Refresh();
+        _updateTimer.Start();
     }
 
     public void Dispose()
@@ -194,6 +207,8 @@ public sealed class AppController : IDisposable
 
         _disposed = true;
         _tickTimer.Stop();
+        _updateTimer.Stop();
+        Updates.Dispose();
         if (_inputHooked)
         {
             InputManager.Current.PreProcessInput -= OnPreProcessInput;
@@ -314,6 +329,8 @@ public sealed class AppController : IDisposable
 
         IsQuitting = true;
         App.Diag("Quit called\n" + Environment.StackTrace);
+        _updateTimer.Stop();
+        Updates.Dispose();
         var passwordPrompts = _passwordPrompts;
         _passwordPrompts = null;
         passwordPrompts?.Dispose();
@@ -424,7 +441,14 @@ public sealed class AppController : IDisposable
         }
     }
 
-    private async Task<string?> TryTemporaryUnlockAsync(string password)
+    private Task<string?> TryTemporaryUnlockAsync(string password) => UnlockTemporarilyAsync(password);
+
+    /// <summary>
+    /// Verifies the master password and arms password-field prompts for 30 seconds only. Used by the tray
+    /// "Unlock for 30 seconds" action and by the floating unlock prompt shown when a password field gets focus
+    /// while the vault is locked. The normal unlocked shell is not loaded and the main window stays closed.
+    /// </summary>
+    public async Task<string?> UnlockTemporarilyAsync(string password)
     {
         if (IsQuitting || !Vault.VaultExists || _isTemporaryUnlock || Vault.IsUnlocked)
         {
@@ -461,6 +485,7 @@ public sealed class AppController : IDisposable
         _temporaryUnlockUntilUtc = DateTime.UtcNow.AddSeconds(TemporaryUnlockSeconds);
         _lastActivityUtc = DateTime.UtcNow;
         _lastCursor = GetCursorPoint();
+        Tray?.UpdateState();
         _passwordPrompts?.Refresh();
         return null;
     }
@@ -671,6 +696,10 @@ public sealed class AppController : IDisposable
                 MainWindow.Activate();
             }
         }
+
+        // While locked, the prompt service keeps watching: clicking a password field in another app offers
+        // the floating master-password window instead of the fill card.
+        _passwordPrompts?.Refresh();
     }
 
     public async Task<string?> ChangeMasterPasswordAsync(string currentPassword, string newPassword)
@@ -967,6 +996,104 @@ public sealed class AppController : IDisposable
         }
 
         var snapshot = list.Select(p => p.Clone()).ToList();
+        var moved = list[oldIndex];
+        list.RemoveAt(oldIndex);
+        list.Insert(newIndex, moved);
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            list.Clear();
+            list.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        return true;
+    }
+
+    /// <summary>
+    /// Moves a recovery entry to <paramref name="insertIndex"/>, a gap index (0..count) in the current order
+    /// before the drag started, and persists the new order atomically.
+    /// </summary>
+    public async Task<bool> ReorderRecoveryAsync(Guid id, int insertIndex)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var list = data.RecoveryEntries;
+        var oldIndex = list.FindIndex(r => r.Id == id);
+        if (oldIndex < 0)
+        {
+            return false;
+        }
+
+        insertIndex = Math.Clamp(insertIndex, 0, list.Count);
+        var newIndex = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
+        if (newIndex == oldIndex)
+        {
+            return false;
+        }
+
+        var snapshot = list.Select(r => r.Clone()).ToList();
+        var moved = list[oldIndex];
+        list.RemoveAt(oldIndex);
+        list.Insert(newIndex, moved);
+        try
+        {
+            await Vault.SaveAsync(data);
+        }
+        catch (Exception ex) when (IsStorageError(ex))
+        {
+            list.Clear();
+            list.AddRange(snapshot);
+            LastError = "The vault could not be saved: " + ex.Message;
+            Toast(LastError, ToastKind.Error);
+            return false;
+        }
+
+        ResetActivity();
+        Shell.Reload();
+        return true;
+    }
+
+    /// <summary>
+    /// Moves a backup-codes card to <paramref name="insertIndex"/>, a gap index (0..count) in the current order
+    /// before the drag started, and persists the new order atomically.
+    /// </summary>
+    public async Task<bool> ReorderBackupCodeAsync(Guid id, int insertIndex)
+    {
+        LastError = string.Empty;
+        var data = Vault.Data;
+        if (data is null)
+        {
+            return false;
+        }
+
+        var list = data.BackupCodes;
+        var oldIndex = list.FindIndex(b => b.Id == id);
+        if (oldIndex < 0)
+        {
+            return false;
+        }
+
+        insertIndex = Math.Clamp(insertIndex, 0, list.Count);
+        var newIndex = insertIndex > oldIndex ? insertIndex - 1 : insertIndex;
+        if (newIndex == oldIndex)
+        {
+            return false;
+        }
+
+        var snapshot = list.Select(b => b.Clone()).ToList();
         var moved = list[oldIndex];
         list.RemoveAt(oldIndex);
         list.Insert(newIndex, moved);
@@ -1574,6 +1701,179 @@ public sealed class AppController : IDisposable
         Shell.Settings.RefreshIgnoredPromptApps();
         _passwordPrompts?.Refresh();
         Toast($"Password prompts are off for {name}", ToastKind.Success);
+    }
+
+    // ------------------------------- Updates -------------------------------
+    private void OnUpdateTimerTick(object? sender, EventArgs e)
+    {
+        // First tick runs shortly after startup; later checks run every six hours.
+        if (_updateTimer.Interval < TimeSpan.FromHours(1))
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(6);
+        }
+
+        if (Settings.AutoUpdateEnabled)
+        {
+            _ = AutoCheckUpdatesAsync();
+        }
+    }
+
+    private async Task AutoCheckUpdatesAsync()
+    {
+        if (IsQuitting || !Settings.AutoUpdateEnabled || Updates.IsBusy || Updates.HasReadyUpdate)
+        {
+            return;
+        }
+
+        try
+        {
+            await CheckForUpdatesAsync(manual: false);
+        }
+        catch
+        {
+            // Automatic checks never interrupt the user.
+        }
+    }
+
+    /// <summary>Checks GitHub for the latest release and downloads it when newer. Manual checks always report a result.</summary>
+    public async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (IsQuitting)
+        {
+            return;
+        }
+
+        if (Updates.HasReadyUpdate)
+        {
+            if (manual)
+            {
+                ToastReadyUpdate(ToastKind.Success);
+            }
+
+            return;
+        }
+
+        if (Updates.IsBusy)
+        {
+            return;
+        }
+
+        bool ready;
+        try
+        {
+            ready = await Updates.CheckAsync(manual);
+        }
+        catch (Exception ex)
+        {
+            Updates.ReportInstallError("Could not check for updates: " + ex.Message);
+            ready = false;
+        }
+
+        if (IsQuitting)
+        {
+            return;
+        }
+
+        if (ready)
+        {
+            if (manual)
+            {
+                ToastReadyUpdate(ToastKind.Success);
+            }
+            else if (MainWindow is { IsVisible: true })
+            {
+                Toast($"Update v{Updates.AvailableVersion} is ready. Open Settings to install it.", ToastKind.Info);
+            }
+            else
+            {
+                ToastReadyUpdate(ToastKind.Info);
+            }
+
+            return;
+        }
+
+        if (!manual)
+        {
+            return;
+        }
+
+        if (Updates.State == UpdateState.UpToDate)
+        {
+            Toast("You're up to date", ToastKind.Success);
+        }
+        else if (Updates.State == UpdateState.Error)
+        {
+            Toast(Updates.StatusText, ToastKind.Error);
+        }
+    }
+
+    private void ToastReadyUpdate(ToastKind kind) =>
+        Toast($"Update v{Updates.AvailableVersion} is ready to install.", kind);
+
+    /// <summary>Called when the "Automatic updates" switch changes; enabling runs a check right away.</summary>
+    public void OnAutoUpdateEnabledChanged(bool enabled)
+    {
+        if (enabled && !IsQuitting && !Updates.IsBusy && !Updates.HasReadyUpdate)
+        {
+            _ = AutoCheckUpdatesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Launches the downloaded, SHA-256 verified installer silently and quits so it can replace the program files.
+    /// The installer reopens the app (normal or minimized) and leaves the encrypted vault and settings untouched.
+    /// </summary>
+    public void InstallUpdateAndRestart()
+    {
+        if (IsQuitting)
+        {
+            return;
+        }
+
+        var installer = Updates.ReadyInstallerPath;
+        if (Updates.State != UpdateState.Ready || string.IsNullOrEmpty(installer) || !File.Exists(installer))
+        {
+            Updates.ReportInstallError("The update file is missing. Check for updates again.");
+            Toast(Updates.StatusText, ToastKind.Error);
+            return;
+        }
+
+        if (AppIdentity.IsTestBuild &&
+            !string.Equals(Environment.GetEnvironmentVariable("XUTHENTICATOR_ALLOW_TEST_UPDATE"), "1", StringComparison.Ordinal))
+        {
+            Updates.ReportInstallError("Installing updates is disabled in the test build.");
+            Toast(Updates.StatusText, ToastKind.Error);
+            return;
+        }
+
+        var relaunch = MainWindow is { IsVisible: true } ? "normal" : "minimized";
+        var arguments = $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH={relaunch}";
+        try
+        {
+            var startInfo = new ProcessStartInfo(installer, arguments)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(installer) ?? string.Empty,
+            };
+            var process = Process.Start(startInfo);
+            if (process is null)
+            {
+                Updates.ReportInstallError("The update could not be started.");
+                Toast(Updates.StatusText, ToastKind.Error);
+                return;
+            }
+
+            process.Dispose();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Updates.ReportInstallError("The update could not be started: " + ex.Message);
+            Toast(Updates.StatusText, ToastKind.Error);
+            return;
+        }
+
+        Updates.MarkInstalling();
+        Quit();
     }
 
     // ------------------------------- Clipboard / toasts -------------------------------

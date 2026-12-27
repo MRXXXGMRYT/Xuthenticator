@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 using Xuthenticator.App.ViewModels;
@@ -14,6 +15,9 @@ namespace Xuthenticator.App.Services;
 /// <summary>Physical-pixel rectangle, as reported by UI Automation and used by Win32 window placement.</summary>
 public readonly record struct PixelBounds(int X, int Y, int Width, int Height);
 
+/// <summary>Non-secret snapshot of a second editable field (account / username / email) next to the password field.</summary>
+internal sealed record PromptFieldInfo(string Name, string AutomationId, string ClassName, IntPtr Handle, PixelBounds Bounds);
+
 /// <summary>Verified non-secret snapshot of a focused password field in another process.</summary>
 internal sealed record PasswordPromptTarget(
     IntPtr WindowHandle,
@@ -24,21 +28,34 @@ internal sealed record PasswordPromptTarget(
     string FieldAutomationId,
     string FieldClassName,
     IntPtr FieldHandle,
-    PixelBounds Bounds);
+    PixelBounds Bounds,
+    PromptFieldInfo? AccountField = null);
 
 /// <summary>
-/// Optional OS-wide password-field prompt. While the vault is unlocked and the feature is enabled, it listens
-/// for Windows UI Automation focus changes, verifies with a fresh UI Automation query that the focused element
-/// really is a password field (and not in this process or an excluded app), and shows a compact non-activating
-/// card with matching saved logins. Filling sends keystrokes with SendInput only: no keyboard hook, no process
-/// injection, no clipboard use and no keystroke logging.
-/// Chromium/Edge can delay or drop focus events, so events are debounced and a low-frequency poll re-verifies
-/// the current focused element while active.
+/// Optional OS-wide password-field prompt. While the feature is enabled it listens for Windows UI Automation focus
+/// changes, verifies with a fresh UI Automation query that the focused element really is a password field (and not
+/// in this process or an excluded app), and:
+/// - while the vault is locked, shows a small floating master-password window next to the field; unlocking arms
+///   password prompts for 30 seconds only (the main window stays closed);
+/// - while the vault is unlocked, shows a compact non-activating card with matching saved logins.
+/// Filling sends keystrokes with SendInput only: no keyboard hook, no process injection, no clipboard use and no
+/// keystroke logging. Chromium/Edge can delay or drop focus events, so events are debounced and a low-frequency
+/// poll re-verifies the current focused element.
 /// </summary>
 public sealed class PasswordFieldPromptService : IDisposable
 {
     private const int DebounceMilliseconds = 140;
     private const int PollMilliseconds = 500;
+
+    private static readonly string[] AccountExcludeKeywords =
+    [
+        "search", "filter", "captcha", "verif", "otp", "one-time", "onetime", "passcode", "promo", "coupon",
+    ];
+
+    private static readonly string[] AccountHintKeywords =
+    [
+        "user", "email", "login", "account", "phone", "mobile", "identifier", "username",
+    ];
 
     private readonly AppController _app;
     private readonly Dispatcher _dispatcher;
@@ -49,14 +66,18 @@ public sealed class PasswordFieldPromptService : IDisposable
     private Task _uiaQueue = Task.CompletedTask;
 
     private PasswordFieldPromptWindow? _window;
+    private PasswordFieldUnlockWindow? _unlockWindow;
     private PasswordPromptTarget? _target;
     private PasswordPromptTarget? _suppressedTarget;
     private PasswordPromptTarget? _displayedTarget;
+    private PasswordPromptTarget? _unlockTarget;
     private Guid[] _displayedIds = [];
     private bool _active;
     private bool _probeInFlight;
     private bool _probeDirty;
     private bool _filling;
+    private bool _unlockInProgress;
+    private bool _knownNoPasswords;
     private bool _disposed;
     private int _probeGeneration;
     private int _focusSignalPending;
@@ -87,8 +108,8 @@ public sealed class PasswordFieldPromptService : IDisposable
     public bool IsActive => _active;
 
     /// <summary>
-    /// Re-evaluates whether prompts should be active (vault unlocked and setting enabled) and probes immediately
-    /// when already active. Safe to call after unlock, settings changes and excluded-app edits.
+    /// Re-evaluates whether prompts should be watching (setting enabled, vault exists, app not quitting) and probes
+    /// immediately when already active. Safe to call after unlock, lock, settings changes and excluded-app edits.
     /// </summary>
     public void Refresh()
     {
@@ -97,7 +118,7 @@ public sealed class PasswordFieldPromptService : IDisposable
             return;
         }
 
-        var shouldBeActive = _app.IsUnlocked && _app.Settings.PasswordPromptsEnabled;
+        var shouldBeActive = _app.Settings.PasswordPromptsEnabled && _app.Vault.VaultExists && !_app.IsQuitting;
         if (shouldBeActive == _active)
         {
             if (_active)
@@ -126,18 +147,26 @@ public sealed class PasswordFieldPromptService : IDisposable
         }
 
         _active = true;
-        _suppressedTarget = null;
         QueueFocusHandler(register: true);
         _pollTimer.Start();
         RequestProbe();
     }
 
-    /// <summary>Stops watching and hides the card (called when locking, disabling the setting or quitting).</summary>
+    /// <summary>
+    /// Stops watching and hides the floating windows. The field the user was last on is remembered as suppressed so
+    /// a lock or temporary-unlock expiry never instantly re-prompts on the same still-focused field.
+    /// </summary>
     public void Deactivate()
     {
         if (!_active)
         {
             return;
+        }
+
+        var current = _target ?? _displayedTarget ?? _unlockTarget;
+        if (current is not null)
+        {
+            _suppressedTarget = current;
         }
 
         _active = false;
@@ -146,8 +175,9 @@ public sealed class PasswordFieldPromptService : IDisposable
         _debounceTimer.Stop();
         _pollTimer.Stop();
         _target = null;
-        _suppressedTarget = null;
+        _unlockTarget = null;
         HidePromptWindow();
+        HideUnlockWindow();
         QueueFocusHandler(register: false);
     }
 
@@ -216,6 +246,11 @@ public sealed class PasswordFieldPromptService : IDisposable
                 // The window is already closing.
             }
         }
+
+        if (_unlockWindow is not null)
+        {
+            CloseUnlockWindowCore();
+        }
     }
 
     // ------------------------------- UI Automation events -------------------------------
@@ -282,6 +317,7 @@ public sealed class PasswordFieldPromptService : IDisposable
     {
         _probeInFlight = true;
         var generation = ++_probeGeneration;
+        var previous = _target;
 
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         foreach (var raw in _app.Settings.IgnoredPromptApps)
@@ -293,15 +329,15 @@ public sealed class PasswordFieldPromptService : IDisposable
             }
         }
 
-        _ = ProbeAndApplyAsync(generation, excluded);
+        _ = ProbeAndApplyAsync(generation, excluded, previous);
     }
 
-    private async Task ProbeAndApplyAsync(int generation, HashSet<string> excluded)
+    private async Task ProbeAndApplyAsync(int generation, HashSet<string> excluded, PasswordPromptTarget? previous)
     {
         PasswordPromptTarget? target;
         try
         {
-            target = await Task.Run(() => ProbeTarget(excluded));
+            target = await Task.Run(() => ProbeTarget(excluded, previous));
         }
         catch (Exception)
         {
@@ -342,7 +378,7 @@ public sealed class PasswordFieldPromptService : IDisposable
         }
     }
 
-    private static PasswordPromptTarget? ProbeTarget(HashSet<string> excluded)
+    private static PasswordPromptTarget? ProbeTarget(HashSet<string> excluded, PasswordPromptTarget? previous)
     {
         try
         {
@@ -371,9 +407,7 @@ public sealed class PasswordFieldPromptService : IDisposable
             }
 
             var rect = current.BoundingRectangle;
-            if (rect.IsEmpty || rect.Width < 1 || rect.Height < 1 ||
-                double.IsNaN(rect.X) || double.IsNaN(rect.Y) || double.IsNaN(rect.Width) || double.IsNaN(rect.Height) ||
-                double.IsInfinity(rect.X) || double.IsInfinity(rect.Y) || double.IsInfinity(rect.Width) || double.IsInfinity(rect.Height))
+            if (!IsValidRect(rect))
             {
                 return null;
             }
@@ -401,7 +435,7 @@ public sealed class PasswordFieldPromptService : IDisposable
                 (int)Math.Round(rect.Width),
                 (int)Math.Round(rect.Height));
 
-            return new PasswordPromptTarget(
+            var target = new PasswordPromptTarget(
                 hwnd,
                 (int)foregroundPid,
                 processName,
@@ -411,12 +445,182 @@ public sealed class PasswordFieldPromptService : IDisposable
                 current.ClassName ?? string.Empty,
                 new IntPtr(current.NativeWindowHandle),
                 bounds);
+
+            PromptFieldInfo? account = null;
+            if (previous is not null && IsSameField(previous, target))
+            {
+                if (previous.AccountField is not null)
+                {
+                    var old = previous.AccountField.Bounds;
+                    var shifted = new PixelBounds(
+                        old.X + (bounds.X - previous.Bounds.X),
+                        old.Y + (bounds.Y - previous.Bounds.Y),
+                        old.Width,
+                        old.Height);
+                    account = previous.AccountField with { Bounds = shifted };
+                }
+            }
+            else
+            {
+                account = DetectAccountField(element, bounds);
+            }
+
+            return target with { AccountField = account };
         }
         catch (Exception)
         {
             // The focused element can disappear at any moment; treat any failure as "not a password field".
             return null;
         }
+    }
+
+    private static bool IsValidRect(Rect rect) =>
+        !rect.IsEmpty && rect.Width >= 1 && rect.Height >= 1 &&
+        !double.IsNaN(rect.X) && !double.IsNaN(rect.Y) && !double.IsNaN(rect.Width) && !double.IsNaN(rect.Height) &&
+        !double.IsInfinity(rect.X) && !double.IsInfinity(rect.Y) && !double.IsInfinity(rect.Width) && !double.IsInfinity(rect.Height);
+
+    /// <summary>
+    /// Finds the editable account/username/email field that usually sits just above a password field.
+    /// Detection is geometric and label-based only; nothing is read from or written to the field here.
+    /// </summary>
+    private static PromptFieldInfo? DetectAccountField(AutomationElement passwordElement, PixelBounds passwordBounds)
+    {
+        try
+        {
+            var walker = TreeWalker.ControlViewWalker;
+            var parent = walker.GetParent(passwordElement);
+            if (parent is null)
+            {
+                return null;
+            }
+
+            PromptFieldInfo? best = null;
+            var bestScore = double.NegativeInfinity;
+            var child = walker.GetFirstChild(parent);
+            var guard = 0;
+            while (child is not null && guard++ < 512)
+            {
+                try
+                {
+                    if (!Automation.Compare(child, passwordElement))
+                    {
+                        var candidate = EvaluateAccountCandidate(child, passwordBounds, out var score);
+                        if (candidate is not null && score > bestScore)
+                        {
+                            best = candidate;
+                            bestScore = score;
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+                {
+                    // The element went away while enumerating; skip it.
+                }
+
+                try
+                {
+                    child = walker.GetNextSibling(child);
+                }
+                catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+                {
+                    break;
+                }
+            }
+
+            return best;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static PromptFieldInfo? EvaluateAccountCandidate(AutomationElement element, PixelBounds passwordBounds, out double score)
+    {
+        score = double.NegativeInfinity;
+        AutomationElement.AutomationElementInformation current;
+        try
+        {
+            current = element.Current;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or COMException or InvalidOperationException)
+        {
+            return null;
+        }
+
+        if (current.IsPassword || !current.IsEnabled || !current.IsKeyboardFocusable || current.IsOffscreen)
+        {
+            return null;
+        }
+
+        if (!current.ControlType.Equals(ControlType.Edit))
+        {
+            return null;
+        }
+
+        var rect = current.BoundingRectangle;
+        if (!IsValidRect(rect))
+        {
+            return null;
+        }
+
+        var name = current.Name ?? string.Empty;
+        var automationId = current.AutomationId ?? string.Empty;
+        var helpText = current.HelpText ?? string.Empty;
+        var haystack = (name + " " + automationId + " " + helpText).ToLowerInvariant();
+        foreach (var keyword in AccountExcludeKeywords)
+        {
+            if (haystack.Contains(keyword, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        var gap = passwordBounds.Y - (rect.Y + rect.Height);
+        if (gap < -8 || gap > Math.Max(280, passwordBounds.Height * 6))
+        {
+            return null;
+        }
+
+        if (rect.Width < passwordBounds.Width * 0.45 || rect.Width > passwordBounds.Width * 1.80)
+        {
+            return null;
+        }
+
+        var maxWidth = Math.Max(rect.Width, passwordBounds.Width);
+        var passwordCenter = passwordBounds.X + passwordBounds.Width / 2.0;
+        var accountCenter = rect.X + rect.Width / 2.0;
+        if (Math.Abs(accountCenter - passwordCenter) > maxWidth * 0.35)
+        {
+            return null;
+        }
+
+        var candidateScore = -gap;
+        foreach (var hint in AccountHintKeywords)
+        {
+            if (haystack.Contains(hint, StringComparison.Ordinal))
+            {
+                candidateScore += 200;
+                break;
+            }
+        }
+
+        if (Math.Abs(rect.Width - passwordBounds.Width) <= Math.Max(12, passwordBounds.Width * 0.1))
+        {
+            candidateScore += 30;
+        }
+
+        score = candidateScore;
+        return new PromptFieldInfo(
+            name,
+            automationId,
+            current.ClassName ?? string.Empty,
+            new IntPtr(current.NativeWindowHandle),
+            new PixelBounds(
+                (int)Math.Round(rect.X),
+                (int)Math.Round(rect.Y),
+                (int)Math.Round(rect.Width),
+                (int)Math.Round(rect.Height)));
     }
 
     private static string ReadWindowTitle(IntPtr hwnd)
@@ -427,9 +631,25 @@ public sealed class PasswordFieldPromptService : IDisposable
     }
 
     // ------------------------------- Prompt state -------------------------------
+    private void RefreshKnownPasswords()
+    {
+        if (!_app.Vault.IsUnlocked)
+        {
+            return;
+        }
+
+        var data = _app.Vault.Data;
+        if (data is null)
+        {
+            return;
+        }
+
+        _knownNoPasswords = data.Passwords.Count == 0;
+    }
+
     private void ApplyProbeResult(PasswordPromptTarget? target)
     {
-        if (_filling)
+        if (_filling || _unlockInProgress || _unlockWindow is { IsVisible: true })
         {
             return;
         }
@@ -438,6 +658,7 @@ public sealed class PasswordFieldPromptService : IDisposable
         {
             _suppressedTarget = null;
             _target = null;
+            _unlockTarget = null;
             HidePromptWindow();
             return;
         }
@@ -455,13 +676,42 @@ public sealed class PasswordFieldPromptService : IDisposable
             _suppressedTarget = null;
         }
 
+        if (!_app.Vault.IsUnlocked)
+        {
+            _target = target;
+            if (_knownNoPasswords)
+            {
+                HidePromptWindow();
+                return;
+            }
+
+            ShowUnlockWindow(target);
+            return;
+        }
+
+        RefreshKnownPasswords();
+        PresentUnlocked(target);
+    }
+
+    /// <summary>Shows the non-activating fill card for an unlocked vault, or hides it when there is nothing to offer.</summary>
+    private void PresentUnlocked(PasswordPromptTarget target)
+    {
+        _target = target;
+        _unlockTarget = null;
+
         var data = _app.Vault.Data;
         if (data is null || data.Passwords.Count == 0)
         {
-            _target = target;
+            if (data is not null)
+            {
+                _knownNoPasswords = true;
+            }
+
             HidePromptWindow();
             return;
         }
+
+        _knownNoPasswords = false;
 
         var candidates = new List<PasswordPromptCandidate>(data.Passwords.Count);
         var byId = new Dictionary<Guid, PasswordEntry>(data.Passwords.Count);
@@ -476,7 +726,6 @@ public sealed class PasswordFieldPromptService : IDisposable
             new PasswordPromptContext(target.WindowTitle, target.ProcessName, target.FieldName, target.FieldAutomationId));
         if (ranked.Count == 0)
         {
-            _target = target;
             HidePromptWindow();
             return;
         }
@@ -495,12 +744,9 @@ public sealed class PasswordFieldPromptService : IDisposable
 
         if (items.Count == 0)
         {
-            _target = target;
             HidePromptWindow();
             return;
         }
-
-        _target = target;
 
         var sameFieldShown = _window is { IsVisible: true } &&
             _displayedTarget is not null &&
@@ -582,6 +828,147 @@ public sealed class PasswordFieldPromptService : IDisposable
         }
     }
 
+    // ------------------------------- Floating unlock window -------------------------------
+    private PasswordFieldUnlockWindow EnsureUnlockWindow()
+    {
+        if (_unlockWindow is null)
+        {
+            var window = new PasswordFieldUnlockWindow();
+            window.SubmitHandler = OnUnlockSubmittedAsync;
+            window.Dismissed += OnUnlockDismissed;
+            window.Closed += OnUnlockWindowClosed;
+            _unlockWindow = window;
+        }
+
+        return _unlockWindow;
+    }
+
+    private void ShowUnlockWindow(PasswordPromptTarget target)
+    {
+        HidePromptWindow();
+        var window = EnsureUnlockWindow();
+        _unlockTarget = target;
+        window.Present(target.WindowTitle, target.ProcessName, target.Bounds);
+    }
+
+    private void HideUnlockWindow()
+    {
+        if (_unlockWindow is not null)
+        {
+            _unlockWindow.ClearAndHide();
+        }
+    }
+
+    private void CloseUnlockWindowCore()
+    {
+        var unlock = _unlockWindow;
+        if (unlock is null)
+        {
+            return;
+        }
+
+        _unlockWindow = null;
+        unlock.SubmitHandler = null;
+        unlock.Dismissed -= OnUnlockDismissed;
+        unlock.Closed -= OnUnlockWindowClosed;
+        try
+        {
+            unlock.Close();
+        }
+        catch (InvalidOperationException)
+        {
+            // The window is already closing.
+        }
+    }
+
+    private void OnUnlockDismissed()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var target = _unlockTarget ?? _target;
+        if (target is not null)
+        {
+            _suppressedTarget = target;
+        }
+
+        _unlockTarget = null;
+        _target = null;
+        HideUnlockWindow();
+        RequestProbe();
+    }
+
+    private void OnUnlockWindowClosed(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, _unlockWindow))
+        {
+            _unlockWindow = null;
+        }
+    }
+
+    private async Task<string?> OnUnlockSubmittedAsync(string password)
+    {
+        if (_disposed || !_active || _unlockInProgress)
+        {
+            return "The vault cannot be unlocked right now.";
+        }
+
+        var target = _unlockTarget ?? _target;
+        if (target is null)
+        {
+            return "Click the password field again and try once more.";
+        }
+
+        _unlockInProgress = true;
+        try
+        {
+            var error = await _app.UnlockTemporarilyAsync(password);
+            if (!string.IsNullOrEmpty(error))
+            {
+                return error;
+            }
+
+            if (_disposed || !_active)
+            {
+                HideUnlockWindow();
+                return null;
+            }
+
+            // Get the floating window out of the way before returning focus to the other app.
+            HideUnlockWindow();
+            _unlockTarget = null;
+            _suppressedTarget = null;
+
+            try
+            {
+                await Task.Run(() => SyntheticInput.RestoreFocus(target));
+            }
+            catch (Exception)
+            {
+                // Focus restoration is best-effort; the fill step re-verifies focus before typing.
+            }
+
+            if (_disposed || !_active)
+            {
+                return null;
+            }
+
+            // Discard any probe that started while the unlock window was in front and present the fill card now.
+            _probeGeneration++;
+            _probeDirty = false;
+            RefreshKnownPasswords();
+            PresentUnlocked(target);
+            RequestProbe();
+            return null;
+        }
+        finally
+        {
+            _unlockInProgress = false;
+        }
+    }
+
     // ------------------------------- User actions -------------------------------
     private void OnDismissed()
     {
@@ -608,7 +995,7 @@ public sealed class PasswordFieldPromptService : IDisposable
         _app.ExcludePasswordPromptApp(target.ProcessName);
     }
 
-    private async void OnEntryChosen(PasswordFieldPromptItem item)
+    private async void OnEntryChosen(PasswordFieldPromptItem item, bool passwordOnly)
     {
         if (_disposed || !_active || _filling)
         {
@@ -632,11 +1019,14 @@ public sealed class PasswordFieldPromptService : IDisposable
         _filling = true;
         _window?.SetBusy(true);
         var password = entry.Password;
+        var account = !passwordOnly && !string.IsNullOrWhiteSpace(entry.Account) && target.AccountField is not null
+            ? entry.Account
+            : null;
         var ok = false;
         var error = "Could not fill the password. Click the field and try again.";
         try
         {
-            (ok, error) = await Task.Run(() => SyntheticInput.TryFill(target, password));
+            (ok, error) = await Task.Run(() => SyntheticInput.TryFill(target, password, account));
         }
         catch (Exception)
         {

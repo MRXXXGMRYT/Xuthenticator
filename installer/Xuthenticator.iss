@@ -1,9 +1,9 @@
 ; Xuthenticator installer script for Inno Setup 6.7+
 ; Build with build\build-release.ps1 or:
-;   ISCC.exe /DAppVersion=1.3.0 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
+;   ISCC.exe /DAppVersion=1.4.0 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.4.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -80,10 +80,32 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; In-app updates pass /RELAUNCH=normal or /RELAUNCH=minimized so the app reopens after a silent upgrade.
+Filename: "{app}\{#AppExeName}"; Parameters: "--minimized"; Flags: nowait; Check: ShouldRelaunchMinimized
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: ShouldRelaunchNormal
 
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+var
+  RelaunchMode: String;
+
+function InitializeSetup(): Boolean;
+begin
+  RelaunchMode := Lowercase(ExpandConstant('{param:RELAUNCH|}'));
+  Result := True;
+end;
+
+function ShouldRelaunchNormal(): Boolean;
+begin
+  Result := RelaunchMode = 'normal';
+end;
+
+function ShouldRelaunchMinimized(): Boolean;
+begin
+  Result := RelaunchMode = 'minimized';
+end;
 
 { Asks a running Xuthenticator instance to exit cleanly (right-click tray > Quit is the manual equivalent).
   Returns True when no instance is holding the single-instance mutex any more. }

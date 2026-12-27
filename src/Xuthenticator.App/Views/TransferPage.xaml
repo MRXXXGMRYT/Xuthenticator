@@ -27,7 +27,7 @@
         <!-- Header -->
         <StackPanel Grid.Row="0">
             <TextBlock Text="Import &amp; Export" Style="{StaticResource H1}" AutomationProperties.AutomationId="TransferTitle" />
-            <TextBlock Text="Move accounts, passwords, recovery entries, backup codes and encrypted backups in and out of your vault." Style="{StaticResource Caption}" Margin="1,5,0,0" />
+            <TextBlock Text="Import, export and back up your vault." Style="{StaticResource Caption}" Margin="1,5,0,0" />
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="0,18,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -55,20 +55,9 @@
                             </StackPanel>
 
                             <TextBlock Style="{StaticResource BodySecondary}" Margin="0,12,0,0" LineHeight="19"
-                                       Text="Drop in QR images, paste setup links or image URLs, decode Google Authenticator migration codes, load account, password, recovery or backup code JSON exports, or restore an encrypted backup." />
+                                       Text="Import from QR images, setup links or exports." />
 
-                            <WrapPanel Margin="0,10,0,0">
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="QR images" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="otpauth links" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Image URLs" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Google migration" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="JSON" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Recovery" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,6,6"><TextBlock Text="Backup codes" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                                <Border Style="{StaticResource BadgeBorder}" Margin="0,0,0,6"><TextBlock Text=".xbackup" Style="{StaticResource Muted}" FontSize="10" FontWeight="SemiBold" /></Border>
-                            </WrapPanel>
-
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                 <Button Style="{StaticResource PrimaryButton}" Click="OpenImport_Click"
                                         AutomationProperties.AutomationId="OpenImportButton" AutomationProperties.Name="Import data">
                                     <StackPanel Orientation="Horizontal">
@@ -101,7 +90,7 @@
                             </StackPanel>
 
                             <TextBlock Style="{StaticResource BodySecondary}" Margin="0,12,0,0" LineHeight="19"
-                                       Text="Create a single .xbackup file containing every account, password, recovery entry and backup code, encrypted with its own password using Argon2id + AES-256-GCM. Keep it on a drive you trust." />
+                                       Text="Save your whole vault to one encrypted .xbackup file." />
 
                             <Border Style="{StaticResource InfoBanner}" Padding="10,8" Margin="0,12,0,0">
                                 <Grid>
@@ -110,7 +99,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <controls:LucideIcon Kind="info" Width="14" Height="14" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="The backup password is separate from your master password and cannot be recovered." Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1" Text="The backup password cannot be recovered." Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 </Grid>
                             </Border>
 
@@ -221,13 +210,13 @@
                                     <CheckBox x:Name="AuthFmtMigration" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="AuthFmtMigration">
                                         <StackPanel Margin="2,0,0,0">
                                             <TextBlock Text="Google Authenticator migration QR" Style="{StaticResource FormatTitle}" />
-                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="QR code image(s) plus a migration link list. Up to 10 accounts per QR code; scan them in order in Google Authenticator." />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="QR images and a migration link list for Google Authenticator." />
                                         </StackPanel>
                                     </CheckBox>
                                     <CheckBox x:Name="AuthFmtJson" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="AuthFmtJson">
                                         <StackPanel Margin="2,0,0,0">
                                             <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
-                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full account export (Xuthenticator-Accounts.json) for re-importing into Xuthenticator." />
+                                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full account export that can be imported here." />
                                         </StackPanel>
                                     </CheckBox>
                                     <CheckBox x:Name="AuthFmtUris" IsChecked="True" AutomationProperties.AutomationId="AuthFmtUris">
@@ -244,9 +233,9 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
-                                                   Text="These exports are not encrypted. Anyone with the files can generate your codes — delete them when you are done." />
+                                                   Text="These exports are not encrypted. Delete them when you are done." />
                                     </Grid>
                                 </Border>
 
@@ -333,13 +322,13 @@
                                 <CheckBox x:Name="PasswordFmtCsv" IsChecked="True" Margin="0,0,0,9" AutomationProperties.AutomationId="PasswordFmtCsv">
                                     <StackPanel Margin="2,0,0,0">
                                         <TextBlock Text="CSV spreadsheet" Style="{StaticResource FormatTitle}" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Columns for name, account and password (Xuthenticator-Passwords.csv)." />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Spreadsheet with name, account and password columns." />
                                     </StackPanel>
                                 </CheckBox>
                                 <CheckBox x:Name="PasswordFmtJson" IsChecked="True" AutomationProperties.AutomationId="PasswordFmtJson">
                                     <StackPanel Margin="2,0,0,0">
                                         <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full password export (Xuthenticator-Passwords.json) that can be re-imported into Xuthenticator." />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full password export that can be imported here." />
                                     </StackPanel>
                                 </CheckBox>
 
@@ -349,9 +338,9 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
-                                                   Text="Password exports are unencrypted plain text. Prefer an encrypted backup and delete exported files when you are done." />
+                                                   Text="These exports are not encrypted. Delete them when you are done." />
                                     </Grid>
                                 </Border>
 
@@ -441,7 +430,7 @@
                                 <CheckBox x:Name="RecoveryFmtJson" IsChecked="True" AutomationProperties.AutomationId="RecoveryFmtJson">
                                     <StackPanel Margin="2,0,0,0">
                                         <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Recovery entries with their stored files and text (Xuthenticator-Recovery.json) for re-importing into Xuthenticator." />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full recovery export that can be imported here." />
                                     </StackPanel>
                                 </CheckBox>
 
@@ -451,9 +440,9 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
-                                                   Text="Recovery exports are not encrypted. Anyone with the file can read your recovery files and recovery text — delete exported files when you are done." />
+                                                   Text="These exports are not encrypted. Delete them when you are done." />
                                     </Grid>
                                 </Border>
 
@@ -537,7 +526,7 @@
                                 <CheckBox x:Name="BackupCodesFmtJson" IsChecked="True" AutomationProperties.AutomationId="BackupCodesFmtJson">
                                     <StackPanel Margin="2,0,0,0">
                                         <TextBlock Text="Xuthenticator JSON" Style="{StaticResource FormatTitle}" />
-                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full backup codes export (Xuthenticator-BackupCodes.json) that can be re-imported into Xuthenticator." />
+                                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,1,0,0" Text="Full backup codes export that can be imported here." />
                                     </StackPanel>
                                 </CheckBox>
 
@@ -547,9 +536,9 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <controls:LucideIcon Kind="triangle-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
+                                        <controls:LucideIcon Kind="shield-alert" Width="15" Height="15" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,9,0" />
                                         <TextBlock Grid.Column="1" Style="{StaticResource Caption}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
-                                                   Text="Backup code exports are not encrypted. Anyone with the file can use your remaining codes — delete exported files when you are done." />
+                                                   Text="These exports are not encrypted. Delete them when you are done." />
                                     </Grid>
                                 </Border>
 

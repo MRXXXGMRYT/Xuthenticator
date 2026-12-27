@@ -54,13 +54,13 @@ public partial class ImportWindow : Window
             WindowTitleText.Text = "Restore from backup";
             TitleIcon.Kind = "file-lock";
             InputHeading.Text = "Restore an encrypted backup";
-            InputSubheading.Text = "Choose the .xbackup file you want to restore. You'll enter the backup password next, and its accounts, passwords, recovery entries and backup codes are added to this vault after you review them.";
+            InputSubheading.Text = "Choose a .xbackup file to restore into this vault.";
             StandardInput.Visibility = Visibility.Collapsed;
             BackupInput.Visibility = Visibility.Visible;
         }
         else
         {
-            InputSubheading.Text = "Bring in accounts, passwords, recovery entries and backup codes from QR codes, otpauth links, Google Authenticator migration codes, image URLs or Xuthenticator exports. Nothing is added until you review the list.";
+            InputSubheading.Text = "Import accounts, passwords, recovery entries and backup codes.";
         }
 
         Loaded += (_, _) => FocusInput();
@@ -412,7 +412,7 @@ public partial class ImportWindow : Window
         var options = new PasswordPromptOptions
         {
             Title = "Restore backup",
-            Description = $"Enter the password for \"{fileName}\". It is used only on this PC to decrypt the backup.",
+            Description = $"Enter the backup password for \"{fileName}\".",
             FieldLabel = "BACKUP PASSWORD",
             Placeholder = "Backup password",
             SubmitLabel = "Decrypt backup",

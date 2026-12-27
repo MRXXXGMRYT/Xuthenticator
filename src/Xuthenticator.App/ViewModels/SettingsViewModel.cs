@@ -36,6 +36,7 @@ public sealed class SettingsViewModel : ObservableObject
         _selectedClearClipboard = ClearClipboardOptions.FirstOrDefault(o => o.Value == app.Settings.ClearClipboardSeconds) ?? ClearClipboardOptions[1];
         _launchAtLogin = SafeIsStartupEnabled();
         RefreshIgnoredPromptApps();
+        _app.Updates.StateChanged += OnUpdateStateChanged;
     }
 
     public sealed record OptionItem(string Label, int Value)
@@ -49,7 +50,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<OptionItem> ClearClipboardOptions { get; }
 
-    public string VersionText => "Version 1.3.0";
+    public string VersionText => "Version " + _app.Updates.CurrentVersionText;
 
     public string DataDirectory => _app.Paths.DataDirectory;
 
@@ -179,6 +180,34 @@ public sealed class SettingsViewModel : ObservableObject
             _app.Toast(value ? $"Closing the window will keep {AppIdentity.DisplayName} in the tray" : $"Closing the window will quit {AppIdentity.DisplayName}", ToastKind.Info);
         }
     }
+
+    // ------------------------------- Updates -------------------------------
+    public bool AutoUpdateEnabled
+    {
+        get => _app.Settings.AutoUpdateEnabled;
+        set
+        {
+            if (_app.Settings.AutoUpdateEnabled == value)
+            {
+                return;
+            }
+
+            _app.Settings.AutoUpdateEnabled = value;
+            _app.SaveSettings();
+            OnPropertyChanged();
+            _app.OnAutoUpdateEnabledChanged(value);
+            _app.Toast(value ? "Automatic updates enabled" : "Automatic updates disabled", ToastKind.Info);
+        }
+    }
+
+    public string UpdateStatusText => _app.Updates.StatusText;
+
+    public bool CanCheckForUpdates => !_app.Updates.IsBusy;
+
+    public bool HasReadyUpdate => _app.Updates.HasReadyUpdate;
+
+    private void OnUpdateStateChanged() =>
+        OnPropertiesChanged(nameof(UpdateStatusText), nameof(CanCheckForUpdates), nameof(HasReadyUpdate));
 
     // ------------------------------- Password hints -------------------------------
     public bool PasswordHintsEnabled
@@ -329,7 +358,8 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertiesChanged(nameof(ThemeIsDark), nameof(ThemeIsLight), nameof(ThemeIsSystem), nameof(LaunchAtLogin),
             nameof(MinimizeToTray), nameof(SelectedAutoLock), nameof(SelectedClearClipboard), nameof(DataDirectory),
             nameof(PasswordHintsEnabled), nameof(Hint1), nameof(Hint2), nameof(Hint3),
-            nameof(PasswordPromptsEnabled), nameof(HasIgnoredPromptApps));
+            nameof(PasswordPromptsEnabled), nameof(HasIgnoredPromptApps),
+            nameof(AutoUpdateEnabled), nameof(UpdateStatusText), nameof(CanCheckForUpdates), nameof(HasReadyUpdate));
     }
 
     private bool SafeIsStartupEnabled()

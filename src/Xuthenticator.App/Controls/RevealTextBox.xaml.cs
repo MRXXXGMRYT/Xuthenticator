@@ -10,7 +10,7 @@ namespace Xuthenticator.App.Controls;
 /// </summary>
 public partial class RevealTextBox : UserControl
 {
-    private bool _updating;
+    private bool _syncing;
 
     public RevealTextBox()
     {
@@ -101,30 +101,28 @@ public partial class RevealTextBox : UserControl
     {
         var box = (RevealTextBox)d;
         var value = e.NewValue as string ?? string.Empty;
-        if (!box._updating)
+        // Always sync both inputs, even when the change originated from one of them, so switching
+        // between hidden and revealed never shows a stale or empty box.
+        box._syncing = true;
+        try
         {
-            box._updating = true;
-            try
+            if (!string.Equals(box.HiddenBox.Password, value, StringComparison.Ordinal))
             {
-                if (!string.Equals(box.HiddenBox.Password, value, StringComparison.Ordinal))
-                {
-                    box.HiddenBox.Password = value;
-                }
-
-                if (!string.Equals(box.VisibleBox.Text, value, StringComparison.Ordinal))
-                {
-                    box.VisibleBox.Text = value;
-                }
-            }
-            finally
-            {
-                box._updating = false;
+                box.HiddenBox.Password = value;
             }
 
-            box.TextChanged?.Invoke(box, EventArgs.Empty);
+            if (!string.Equals(box.VisibleBox.Text, value, StringComparison.Ordinal))
+            {
+                box.VisibleBox.Text = value;
+            }
+        }
+        finally
+        {
+            box._syncing = false;
         }
 
         box.UpdatePlaceholder();
+        box.TextChanged?.Invoke(box, EventArgs.Empty);
     }
 
     private static void OnRevealedPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -192,44 +190,24 @@ public partial class RevealTextBox : UserControl
 
     private void HiddenBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (_updating)
+        if (_syncing)
         {
             return;
         }
 
-        _updating = true;
-        try
-        {
-            SetCurrentValue(TextProperty, HiddenBox.Password);
-        }
-        finally
-        {
-            _updating = false;
-        }
-
+        SetCurrentValue(TextProperty, HiddenBox.Password);
         UpdatePlaceholder();
-        TextChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void VisibleBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_updating)
+        if (_syncing)
         {
             return;
         }
 
-        _updating = true;
-        try
-        {
-            SetCurrentValue(TextProperty, VisibleBox.Text);
-        }
-        finally
-        {
-            _updating = false;
-        }
-
+        SetCurrentValue(TextProperty, VisibleBox.Text);
         UpdatePlaceholder();
-        TextChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void EyeButton_Click(object sender, RoutedEventArgs e)

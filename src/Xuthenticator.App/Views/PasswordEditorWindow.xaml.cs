@@ -16,6 +16,7 @@ public partial class PasswordEditorWindow : Window
     private readonly PasswordEntry? _existing;
     private readonly bool _isNew;
     private readonly DispatcherTimer _appliedTimer;
+    private readonly DispatcherTimer _copiedTimer;
     private string _icon = IconValue.Default;
     private bool _ready;
     private bool _busy;
@@ -33,15 +34,20 @@ public partial class PasswordEditorWindow : Window
 
         TitleText.Text = _isNew ? "Add password" : "Edit password";
         SaveButtonText.Text = _isNew ? "Save password" : "Save changes";
-        DescriptionText.Text = _isNew
-            ? "Save a login for this PC only. Passwords stay hidden until you click the eye icon, and everything is encrypted in your vault."
-            : "Update this saved login. Use the generator below to replace the password with a fresh, strong one.";
+        DescriptionText.Text = "Update this saved login. Use the generator below to replace the password with a fresh, strong one.";
+        DescriptionText.Visibility = _isNew ? Visibility.Collapsed : Visibility.Visible;
 
         _appliedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
         _appliedTimer.Tick += (_, _) =>
         {
             _appliedTimer.Stop();
             UseGeneratedText.Text = "Use password";
+        };
+        _copiedTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
+        _copiedTimer.Tick += (_, _) =>
+        {
+            _copiedTimer.Stop();
+            ShowCopiedState(false);
         };
 
         if (existing is not null)
@@ -65,6 +71,7 @@ public partial class PasswordEditorWindow : Window
         Closed += (_, _) =>
         {
             _appliedTimer.Stop();
+            _copiedTimer.Stop();
             _generated = string.Empty;
             _autoFilled = null;
             PasswordBox.Clear();
@@ -142,6 +149,7 @@ public partial class PasswordEditorWindow : Window
             GeneratorHintText.Visibility = Visibility.Visible;
             RegenerateButton.IsEnabled = false;
             UseGeneratedButton.IsEnabled = false;
+            CopyGeneratedButton.IsEnabled = false;
             GeneratorRevealButton.IsEnabled = false;
             return;
         }
@@ -150,6 +158,7 @@ public partial class PasswordEditorWindow : Window
         GeneratorStrength.Visibility = Visibility.Visible;
         RegenerateButton.IsEnabled = true;
         UseGeneratedButton.IsEnabled = true;
+        CopyGeneratedButton.IsEnabled = true;
         GeneratorRevealButton.IsEnabled = true;
 
         _generated = PasswordGenerator.Generate(options);
@@ -187,6 +196,27 @@ public partial class PasswordEditorWindow : Window
     {
         _appliedTimer.Stop();
         UseGeneratedText.Text = "Use password";
+        _copiedTimer.Stop();
+        ShowCopiedState(false);
+    }
+
+    private void ShowCopiedState(bool copied)
+    {
+        CopyGeneratedIcon.Visibility = copied ? Visibility.Collapsed : Visibility.Visible;
+        CopyGeneratedCheck.Visibility = copied ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CopyGenerated_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _generated.Length == 0)
+        {
+            return;
+        }
+
+        _app.CopySecret(_generated, "Suggested password copied");
+        ShowCopiedState(true);
+        _copiedTimer.Stop();
+        _copiedTimer.Start();
     }
 
     private void GeneratorOption_Changed(object sender, RoutedEventArgs e)

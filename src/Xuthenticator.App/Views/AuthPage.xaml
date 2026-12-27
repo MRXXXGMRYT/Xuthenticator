@@ -43,7 +43,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock Text="Authenticator" Style="{StaticResource H1}" AutomationProperties.AutomationId="AuthTitle" />
-                <TextBlock Text="Time-based and counter-based codes, generated on this PC." Style="{StaticResource Caption}" Margin="1,5,0,0" />
+                <TextBlock Text="Time-based &amp; Counter-based 2FA Codes." Style="{StaticResource Caption}" Margin="1,5,0,0" />
             </StackPanel>
             <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" Click="AddAuth_Click"
                     AutomationProperties.AutomationId="AddAuthButton" AutomationProperties.Name="Add account">

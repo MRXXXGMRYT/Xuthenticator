@@ -4,7 +4,7 @@ namespace Xuthenticator.App.ViewModels;
 
 public sealed class PasswordItemViewModel : ObservableObject
 {
-    public const string Mask = "********";
+    public const string Mask = "************************";
 
     private bool _isRevealed;
     private bool _isCopied;
