@@ -94,7 +94,7 @@ Turn on **Settings → Password Prompts → Offer saved passwords in other apps*
 - Your master password is never stored. A wrong password or tampered vault cannot be decrypted.
 - **Optional master-password hints** (off by default): save up to three one-line hints (32 characters each) in Settings. The lock screen starts with no hints; each incorrect master password attempt reveals one more — one after the first wrong attempt, two after the second, all three after the third (or as many as you saved). Hints reset whenever the vault is unlocked. They are stored **unencrypted** in `settings.json` so they can be shown before the vault is unlocked — never put your master password, or an obvious part of it, in a hint.
 - **5-second delete confirmation:** deleting an authenticator, password, recovery entry or backup codes entry asks *Are you sure? / This action can't be undone* with **No** as the default choice. **Yes** stays disabled while it counts down `5 → 4 → 3 → 2 → 1`, and only becomes clickable once the button reads **Yes**. Removing a single used backup code does not ask, and saves immediately.
-- **Auto-lock** after inactivity (default 5 minutes; configurable: Never, 1, 5, 15, 30 or 60 minutes), and immediately when Windows is locked, the session is disconnected, or the PC suspends.
+- **Auto-lock** after inactivity (default 5 minutes; configurable: Never, 1, 5, 15, 30 or 60 minutes), and immediately when Windows is locked, the session is disconnected, or the PC suspends. Auto-lock is silent: the vault locks in the background without opening the window from the tray or restoring it from minimized; the next time you open the app it shows the lock screen.
 - **Clipboard auto-clear** (default 30 seconds): copied codes and passwords are wiped automatically, but only if the clipboard still contains the value Xuthenticator put there.
 - **Atomic saves** — every change is written to a temporary file and swapped in with `File.Replace`, keeping the previous encrypted vault as `vault.xvault.bak`. The backup is only used if the main vault is missing or structurally corrupt, never when password authentication fails.
 - **Optional OS-wide password prompts** are strictly opt-in, off by default and active only while the vault is unlocked. They use Windows UI Automation, a non-activating card and `SendInput` only — no keyboard or mouse hooks, no process injection, no clipboard use, no screen reading and no keystroke logging. Only explicitly excluded app names are stored, in `settings.json`.
@@ -173,7 +173,7 @@ The app is self-contained — you do not need to install .NET separately.
 **Verify a download** (PowerShell):
 
 ```powershell
-Get-FileHash .\Xuthenticator-Setup-1.4.0.exe -Algorithm SHA256
+Get-FileHash .\Xuthenticator-Setup-1.4.1.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -236,7 +236,7 @@ dotnet test tests/Xuthenticator.Core.Tests/Xuthenticator.Core.Tests.csproj -c Re
 dotnet run --project src/Xuthenticator.App -c Release
 
 # Build portable + installer + checksums into artifacts\v<version>\
-powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.4.0
+powershell -ExecutionPolicy Bypass -File build/build-release.ps1 -Version 1.4.1
 
 # Build the isolated test flavor (XuthenticatorTest) into artifacts\test\
 powershell -ExecutionPolicy Bypass -File build/build-test.ps1

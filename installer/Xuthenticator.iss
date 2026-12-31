@@ -1,9 +1,9 @@
 ; Xuthenticator installer script for Inno Setup 6.7+
 ; Build with build\build-release.ps1 or:
-;   ISCC.exe /DAppVersion=1.4.0 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
+;   ISCC.exe /DAppVersion=1.4.1 /DSourceDir=<publish dir> /DOutputDir=<output dir> installer\Xuthenticator.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.4.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"

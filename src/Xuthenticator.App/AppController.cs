@@ -799,7 +799,8 @@ public sealed class AppController : IDisposable
         var minutes = Settings.AutoLockMinutes;
         if (minutes > 0 && now - _lastActivityUtc >= TimeSpan.FromMinutes(minutes))
         {
-            LockVault(revealWindow: true);
+            // Lock silently: never pop the window open from the tray or restore it from minimized.
+            LockVault(revealWindow: false);
         }
     }
 
@@ -812,7 +813,7 @@ public sealed class AppController : IDisposable
         {
             if (Vault.IsUnlocked)
             {
-                LockVault(revealWindow: !_isTemporaryUnlock);
+                LockVault(revealWindow: false);
             }
         }
     }
@@ -821,7 +822,7 @@ public sealed class AppController : IDisposable
     {
         if (e.Mode == PowerModes.Suspend && Vault.IsUnlocked)
         {
-            LockVault(revealWindow: !_isTemporaryUnlock);
+            LockVault(revealWindow: false);
         }
     }
 
